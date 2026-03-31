@@ -1,0 +1,2100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Overtime Management System | High-End Corporate Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0ea5e9;
+            --primary-glow: rgba(14, 165, 233, 0.3);
+            --bg-glass: rgba(255, 255, 255, 0.7);
+            --border-glass: rgba(255, 255, 255, 0.3);
+        }
+        
+        body { 
+            font-family: 'Outfit', sans-serif; 
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .glass {
+            background: var(--bg-glass);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-glass);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.1);
+        }
+
+        .glass-dark {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .neo-button {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        .neo-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -5px var(--primary-glow);
+        }
+        .neo-button:active {
+            transform: translateY(0);
+        }
+
+        .status-pill {
+            padding: 4px 12px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .animate-float {
+            animation: float 6s ease-in-out infinite;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .tab-content {
+            animation: fadeSlide 0.4s ease-out;
+        }
+        @keyframes fadeSlide {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(14, 165, 233, 0.2); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(14, 165, 233, 0.5); }
+
+        .sidebar-item-active {
+            background: linear-gradient(90deg, rgba(14, 165, 233, 0.1) 0%, transparent 100%);
+            border-left: 4px solid var(--primary);
+            color: var(--primary);
+        }
+    </style>
+</head>
+<body class="text-slate-900">
+
+    <!-- Auth Background -->
+    <div id="authBg" class="fixed inset-0 z-0 hidden">
+        <div class="absolute top-[-10%] right-[-10%] w-[40%] h-[40%] bg-sky-200 rounded-full blur-[120px] opacity-50 animate-float"></div>
+        <div class="absolute bottom-[-10%] left-[-10%] w-[40%] h-[40%] bg-indigo-200 rounded-full blur-[120px] opacity-50 animate-float" style="animation-delay: -3s;"></div>
+    </div>
+
+    <!-- Login Screen -->
+    <div id="loginScreen" class="fixed inset-0 z-50 flex items-center justify-center p-6 bg-slate-50">
+        <div class="glass p-10 rounded-[2.5rem] w-full max-w-md relative z-10 transition-all duration-500 scale-100 opacity-100">
+            <div class="text-center mb-10">
+                <div class="w-20 h-20 bg-sky-500 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-2xl shadow-sky-200 animate-float">
+                    <i class="ph ph-shield-star text-4xl text-white"></i>
+                </div>
+                <h1 class="text-3xl font-extrabold tracking-tight text-slate-800">Corporate Portal</h1>
+                <p class="text-slate-500 mt-2 font-medium">Verify your identity to proceed</p>
+            </div>
+            
+            <div class="space-y-6">
+                <div class="space-y-1">
+                    <label class="text-xs font-bold text-slate-400 uppercase ml-1">Access PIN</label>
+                    <div class="relative group">
+                        <i class="ph ph-fingerprint absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xl group-focus-within:text-sky-500 transition-colors"></i>
+                        <input type="password" id="pinInput" placeholder="••••••••••" maxlength="10" inputmode="numeric" 
+                               class="w-full pl-12 pr-4 py-4 bg-white/50 border border-slate-200 rounded-2xl focus:ring-4 focus:ring-sky-100 focus:border-sky-500 focus:outline-none transition-all text-center tracking-[0.25em] text-2xl font-bold">
+                    </div>
+                </div>
+                <button id="loginBtn" class="neo-button w-full py-4 bg-slate-900 hover:bg-black text-white rounded-2xl font-bold text-lg shadow-xl flex items-center justify-center gap-3">
+                    <span>Authenticate</span>
+                    <i class="ph ph-arrow-right-bold"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="appContainer" class="hidden flex h-screen w-full relative z-10 transition-all duration-700 opacity-0 transform translate-y-10 overflow-hidden">
+        
+        <!-- Manager Sidebar (Desktop Only) -->
+        <aside id="managerSidebar" class="hidden w-72 glass border-r border-slate-200/50 flex-col p-6 m-4 rounded-[2rem] shadow-2xl z-20 shrink-0">
+            <div class="flex items-center gap-3 px-4 mb-10">
+                <div class="w-10 h-10 bg-slate-900 rounded-xl flex items-center justify-center text-white shrink-0">
+                    <i class="ph ph-infinity text-2xl"></i>
+                </div>
+                <h2 class="text-xl font-bold tracking-tight">OT System</h2>
+            </div>
+            
+            <nav class="flex-1 space-y-2">
+                <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl font-semibold transition-all hover:bg-white/60 text-slate-500">
+                    <i class="ph ph-layout text-xl"></i> Dashboard
+                </button>
+                <button onclick="switchTab('entries')" id="nav-entries" class="nav-btn w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl font-semibold transition-all hover:bg-white/60 text-slate-500">
+                    <i class="ph ph-list-star text-xl"></i> OT Logs
+                </button>
+                <button onclick="switchTab('approvals')" id="nav-approvals" class="nav-btn w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl font-semibold transition-all hover:bg-white/60 text-slate-500 relative">
+                    <i class="ph ph-check-square-offset text-xl"></i> Approvals
+                    <span id="approvalBadge" class="hidden absolute right-4 top-1/2 -translate-y-1/2 bg-sky-500 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">0</span>
+                </button>
+                <button onclick="switchTab('reports')" id="nav-reports" class="nav-btn w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl font-semibold transition-all hover:bg-white/60 text-slate-500">
+                    <i class="ph ph-chart-bar-bold text-xl"></i> Reports Center
+                </button>
+                <button onclick="switchTab('employees')" id="nav-employees" class="nav-btn w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl font-semibold transition-all hover:bg-white/60 text-slate-500">
+                    <i class="ph ph-users-three text-xl"></i> Workforce
+                </button>
+                <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl font-semibold transition-all hover:bg-white/60 text-slate-500">
+                    <i class="ph ph-gear text-xl"></i> Settings
+                </button>
+            </nav>
+
+            <div class="mt-auto flex p-4 rounded-[1.5rem] bg-slate-900 text-white items-center gap-4">
+                <div class="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center border border-slate-700 font-bold text-xs shrink-0" id="roleIcon">M</div>
+                <div class="flex-1 min-w-0">
+                    <p class="text-xs font-bold truncate" id="roleName">Manager Account</p>
+                    <p class="text-[10px] text-slate-400">Authenticated</p>
+                </div>
+                <button onclick="logout()" class="p-2 hover:text-red-400 transition-colors shrink-0">
+                    <i class="ph ph-sign-out text-xl"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Lead Bottom Nav (Mobile Only) -->
+        <nav id="leadBottomNav" class="hidden w-full glass border-t border-slate-200/50 flex-row p-3 shadow-[0_-10px_40px_-5px_rgba(0,0,0,0.1)] z-20 shrink-0 justify-around items-center">
+            <button onclick="switchTab('lead-dashboard')" id="nav-lead-dashboard" class="nav-btn flex flex-col items-center gap-1 px-4 py-2 rounded-xl text-slate-500 transition-colors">
+                <i class="ph ph-lightning-fill text-2xl"></i> <span class="text-[10px] font-bold">Fast Log</span>
+            </button>
+            <button onclick="switchTab('lead-roster')" id="nav-lead-roster" class="nav-btn flex flex-col items-center gap-1 px-4 py-2 rounded-xl text-slate-500 transition-colors">
+                <i class="ph ph-users-three text-2xl"></i> <span class="text-[10px] font-bold">Roster</span>
+            </button>
+            <button onclick="logout()" class="flex flex-col items-center gap-1 px-4 py-2 rounded-xl text-red-400 transition-colors">
+                 <i class="ph ph-sign-out text-2xl"></i> <span class="text-[10px] font-bold">Logout</span>
+            </button>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col p-4 md:p-8 overflow-hidden relative">
+            
+            <!-- Quick Stats Bar -->
+            <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4 md:mb-8">
+                <div>
+                    <h1 class="text-3xl font-extrabold text-slate-800 tracking-tight" id="pageTitle">Overview</h1>
+                    <p class="text-slate-500 font-medium" id="pageSubtitle">System analytics and status snapshots</p>
+                </div>
+                <div class="flex items-center gap-4">
+                    <button onclick="openLogModal()" class="neo-button px-6 py-3 bg-sky-500 text-white rounded-2xl font-bold shadow-lg shadow-sky-200 flex items-center gap-2">
+                        <i class="ph ph-plus-circle-bold text-xl"></i> Log Overtime
+                    </button>
+                </div>
+            </header>
+
+            <!-- Scrollable Content Area -->
+            <div class="flex-1 overflow-y-auto pr-2 space-y-6 md:space-y-8" id="tabContentArea">
+                
+                <!-- LEAD DASHBOARD (Mobile Dedicated) -->
+                <div id="tab-lead-dashboard" class="tab-content hidden h-full">
+                    <div class="flex flex-col h-full gap-6 max-w-lg mx-auto">
+                        <div class="glass p-8 rounded-[3rem] text-center bg-gradient-to-br from-indigo-500 to-sky-500 text-white shadow-xl shadow-indigo-200">
+                            <div class="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4 backdrop-blur-md border border-white/30">
+                                <i class="ph ph-timer text-4xl"></i>
+                            </div>
+                            <h2 class="text-3xl font-black tracking-tight mb-2">Fast Log</h2>
+                            <p class="text-indigo-100 text-sm font-medium mb-8">Thumb-friendly entry point for site overtime</p>
+                            <button onclick="openLogModal()" class="w-full py-5 bg-white text-indigo-600 rounded-3xl font-black text-xl shadow-lg hover:-translate-y-1 transition-transform flex items-center justify-center gap-3">
+                                <i class="ph-bold ph-plus-circle"></i> New Entry
+                            </button>
+                        </div>
+                        
+                        <div class="flex-1 flex flex-col min-h-[300px]">
+                            <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2"><i class="ph ph-clock-counter-clockwise text-sky-500"></i> My Recent Logs</h3>
+                            <div class="flex-1 glass rounded-[2rem] overflow-hidden overflow-y-auto border border-slate-100">
+                                <ul id="leadRecentLogs" class="divide-y divide-slate-100/50">
+                                    <li class="p-8 text-center text-slate-400 text-sm">Loading submissions...</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LEAD ROSTER (Mobile Dedicated) -->
+                <div id="tab-lead-roster" class="tab-content hidden h-full">
+                    <div class="flex flex-col h-full gap-4 max-w-lg mx-auto">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-2xl font-black text-slate-800 tracking-tight">Team Shift Roster</h2>
+                            <span class="text-xs font-bold text-indigo-500 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100 uppercase">Live View</span>
+                        </div>
+                        <p class="text-slate-500 text-sm -mt-2 mb-2 leading-tight">Verify shift allocations before requesting overtime to ensure compliance.</p>
+                        
+                        <div class="flex-1 glass rounded-[2rem] overflow-hidden overflow-y-auto border border-slate-100">
+                            <ul id="leadRosterList" class="divide-y divide-slate-100/50">
+                                <li class="p-8 text-center text-slate-400 text-sm">Loading workforce...</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DASHBOARD TAB -->
+                <div id="tab-dashboard" class="tab-content">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <div class="glass p-6 rounded-[2rem] border-b-4 border-b-sky-500">
+                            <p class="text-xs font-bold text-slate-400 uppercase mb-1">Total OT Hours</p>
+                            <h3 class="text-3xl font-black text-slate-800" id="stat-totalHours">0.0</h3>
+                            <div class="mt-4 flex items-center gap-1 text-[10px] text-green-500 font-bold">
+                                <i class="ph ph-trend-up"></i> +12% from last month
+                            </div>
+                        </div>
+                        <div class="glass p-6 rounded-[2rem] border-b-4 border-b-indigo-500">
+                            <p class="text-xs font-bold text-slate-400 uppercase mb-1">Friday Premium</p>
+                            <h3 class="text-3xl font-black text-slate-800" id="stat-fridayHours">0.0</h3>
+                            <p class="text-[10px] text-slate-400 font-medium mt-1">Leave Policy OT</p>
+                        </div>
+                        <div class="glass p-6 rounded-[2rem] border-b-4 border-b-emerald-500">
+                            <p class="text-xs font-bold text-slate-400 uppercase mb-1">Staff Engaged</p>
+                            <h3 class="text-3xl font-black text-slate-800" id="stat-staffCount">0</h3>
+                            <p class="text-[10px] text-slate-400 font-medium mt-1">Unique Employees</p>
+                        </div>
+                        <div class="glass p-6 rounded-[2rem] border-b-4 border-b-amber-500">
+                            <p class="text-xs font-bold text-slate-400 uppercase mb-1">Pending Audit</p>
+                            <h3 class="text-3xl font-black text-slate-800" id="stat-pendingCount">0</h3>
+                            <p class="text-[10px] text-slate-400 font-medium mt-1">Awaiting Manager</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mt-8">
+                        <div class="md:col-span-2 glass p-8 rounded-[2.5rem]">
+                            <div class="flex items-center justify-between mb-8">
+                                <h3 class="text-xl font-bold text-slate-800">Operational Trends</h3>
+                                <div class="flex gap-2">
+                                    <span class="flex items-center gap-1 text-xs font-bold text-sky-500 bg-sky-50 px-3 py-1 rounded-full border border-sky-100">
+                                        <div class="w-1.5 h-1.5 rounded-full bg-sky-500"></div> Regular OT
+                                    </span>
+                                    <span class="flex items-center gap-1 text-xs font-bold text-indigo-500 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100">
+                                        <div class="w-1.5 h-1.5 rounded-full bg-indigo-500"></div> Friday OT
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="h-64 relative">
+                                <canvas id="mainChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="glass p-8 rounded-[2.5rem] flex flex-col">
+                            <h3 class="text-xl font-bold text-slate-800 mb-6">Staff Distribution</h3>
+                            <div class="flex-1 min-h-[300px] relative">
+                                <canvas id="staffPieChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ENTRIES TAB -->
+                <div id="tab-entries" class="tab-content hidden">
+                    <div class="glass rounded-[2rem] overflow-hidden">
+                        <div class="p-6 border-b border-slate-100 flex items-center justify-between bg-white/40">
+                            <div class="relative w-64">
+                                <i class="ph ph-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                <input type="text" id="logSearch" placeholder="Filter logs..." class="w-full pl-11 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none transition-all text-sm">
+                            </div>
+                            <button onclick="exportCSV()" class="p-2 hover:bg-sky-50 text-sky-500 rounded-xl transition-all" title="Export to CSV">
+                                <i class="ph ph-export text-2xl"></i>
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left">
+                                <thead class="bg-slate-50/50">
+                                    <tr class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
+                                        <th class="px-6 py-4">Employee</th>
+                                        <th class="px-6 py-4">Context</th>
+                                        <th class="px-6 py-4">Duration</th>
+                                        <th class="px-6 py-4">Task Description</th>
+                                        <th class="px-6 py-4">Verification</th>
+                                        <th class="px-6 py-4 text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="logTableBody" class="divide-y divide-slate-100/50">
+                                    <!-- Rows populated via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- APPROVALS TAB -->
+                <div id="tab-approvals" class="tab-content hidden space-y-6">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xl font-bold flex items-center gap-3">
+                            <i class="ph ph-check-square-offset text-amber-500"></i> Pending Verification
+                        </h3>
+                        <div class="flex gap-2">
+                            <button onclick="printPendingReport()" class="px-4 py-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl text-xs font-bold flex items-center gap-2 hover:bg-indigo-500 hover:text-white transition-all">
+                                <i class="ph ph-printer"></i> Pending Verification Report
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="glass rounded-[2rem] overflow-hidden overflow-x-auto" id="approvalContainer">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50/50">
+                                <tr class="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                                    <th class="px-6 py-4">Employee</th>
+                                    <th class="px-6 py-4">Timing</th>
+                                    <th class="px-6 py-4">Total</th>
+                                    <th class="px-6 py-4">Task Summary</th>
+                                    <th class="px-6 py-4 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="approvalTableBody" class="divide-y divide-slate-100/50">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div id="approvalEmptyState" class="hidden flex flex-col items-center justify-center p-20 glass rounded-[2.5rem] border-dashed">
+                        <div class="w-20 h-20 bg-emerald-50 rounded-full flex items-center justify-center mb-4">
+                            <i class="ph ph-seal-check text-4xl text-emerald-500"></i>
+                        </div>
+                        <h3 class="text-xl font-bold text-slate-800">Clear Audit Trail</h3>
+                        <p class="text-slate-500">No pending overtime requests currently.</p>
+                    </div>
+                </div>
+
+                <!-- REPORTS TAB -->
+                <div id="tab-reports" class="tab-content hidden space-y-6">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xl font-bold flex items-center gap-3">
+                            <i class="ph ph-files text-indigo-500"></i> Corporate Report Center
+                        </h3>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 p-6 glass rounded-3xl">
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">Data Stream</label>
+                            <select id="reportType" onchange="renderReportsTable()" class="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-xl text-sm font-bold focus:ring-2 focus:ring-indigo-500/20 focus:outline-none appearance-none">
+                                <option value="pending">Awaiting Verification (Pending)</option>
+                                <option value="approved">Approved Statistics (History)</option>
+                                <option value="roster">Roster Rotation Log</option>
+                                <option value="activity">System Activity Log</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">Start Date</label>
+                            <input type="date" id="reportStart" onchange="renderReportsTable()" class="w-full px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">End Date</label>
+                            <input type="date" id="reportEnd" onchange="renderReportsTable()" class="w-full px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">Personnel Filter</label>
+                            <select id="reportStaff" onchange="renderReportsTable()" class="w-full px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-bold focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                                <option value="all">Global (All Personnel)</option>
+                                <!-- Emps -->
+                            </select>
+                        </div>
+                        <div class="flex items-end gap-2 pt-1">
+                            <button onclick="generateExcelReport()" class="flex-1 h-10 bg-emerald-500 text-white rounded-xl font-bold text-[10px] flex items-center justify-center gap-2 hover:bg-emerald-600 shadow-lg shadow-emerald-100 transition-all" title="Export current view to Excel">
+                                <i class="ph ph-file-xls text-lg"></i>
+                            </button>
+                            <button onclick="generatePDFTable()" class="flex-1 h-10 bg-slate-900 text-white rounded-xl font-bold text-[10px] flex items-center justify-center gap-2 hover:bg-slate-800 shadow-lg shadow-slate-100 transition-all" title="Print Current Table">
+                                <i class="ph ph-file-pdf text-lg"></i>
+                            </button>
+                            <button onclick="generateBatchAudit()" class="flex-1 h-10 bg-indigo-500 text-white rounded-xl font-bold text-[10px] flex items-center justify-center gap-2 hover:bg-indigo-600 shadow-lg shadow-indigo-100 transition-all" title="Batch Individual Audit PDFs">
+                                <i class="ph ph-copy text-lg"></i> BATCH
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-[2rem] overflow-hidden overflow-x-auto min-h-[400px]">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-50 border-b border-slate-100">
+                                <tr id="reportTableHead" class="text-[10px] uppercase font-black text-slate-400 tracking-widest">
+                                    <!-- Dynamic -->
+                                </tr>
+                            </thead>
+                            <tbody id="reportTableBody" class="divide-y divide-slate-100">
+                                <!-- Dynamic -->
+                            </tbody>
+                        </table>
+                        <div id="reportEmpty" class="hidden flex flex-col items-center justify-center p-20 text-slate-300">
+                            <i class="ph ph-magnifying-glass text-4xl mb-2 opacity-20"></i>
+                            <p class="text-xs font-medium">No records found for this period</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- EMPLOYEES TAB -->
+                <div id="tab-employees" class="tab-content hidden space-y-8">
+                    <section>
+                        <div class="flex items-center justify-between mb-8">
+                            <h3 class="text-2xl font-bold flex items-center gap-3">
+                                <i class="ph ph-users-three text-slate-400"></i> Corporate Registry
+                            </h3>
+                            <button onclick="openRosterHistory()" class="text-[10px] font-black uppercase tracking-widest text-indigo-500 hover:text-indigo-600 transition-all flex items-center gap-2 px-4 py-2 bg-indigo-50 rounded-xl">
+                                <i class="ph ph-clock-counter-clockwise"></i> History
+                            </button>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-6" id="employeeGrid">
+                            <!-- Add Employee Card -->
+                            <div onclick="openAddEmpModal()" class="manager-only glass p-6 rounded-[2.5rem] border-2 border-dashed border-sky-300 flex flex-col items-center justify-center cursor-pointer hover:bg-sky-500 hover:border-sky-500 group transition-all h-[200px]">
+                                <div class="text-sky-500 group-hover:text-white transition-colors">
+                                    <i class="ph ph-plus text-6xl font-thin"></i>
+                                </div>
+                                <span class="font-bold text-slate-700 group-hover:text-white mt-2">Add Staff Member</span>
+                            </div>
+                            <!-- Populated by JS -->
+                        </div>
+                    </section>
+                </div>
+
+                <!-- SETTINGS TAB -->
+                <div id="tab-settings" class="tab-content hidden">
+                    <div class="max-w-2xl space-y-6">
+                        <section class="glass p-8 rounded-[2.5rem]">
+                            <h3 class="text-xl font-bold mb-6 flex items-center gap-3">
+                                <i class="ph ph-shield-check text-sky-500"></i> Corporate Keys
+                            </h3>
+                            <div class="space-y-4">
+                                <button onclick="exportFullSystem()" class="w-full py-3.5 bg-emerald-500 text-white rounded-2xl font-bold text-sm shadow-lg shadow-emerald-100 hover:bg-emerald-600 transition-all flex items-center justify-center gap-2">
+                                    <i class="ph ph-database text-lg"></i> Full System Master Export (.xlsx)
+                                </button>
+                                
+                                <div class="grid grid-cols-2 gap-4">
+                                    <button onclick="downloadBackup()" class="py-3 bg-indigo-500 text-white rounded-2xl font-bold text-xs hover:bg-indigo-600 transition-all flex items-center justify-center gap-2">
+                                        <i class="ph ph-export text-lg"></i> Export Snapshot (.json)
+                                    </button>
+                                    <label class="py-3 bg-slate-900 text-white rounded-2xl font-bold text-xs hover:bg-slate-800 transition-all flex items-center justify-center gap-2 cursor-pointer">
+                                        <i class="ph ph-import text-lg"></i> Import Snapshot
+                                        <input type="file" id="backupInput" class="hidden" accept=".json" onchange="importSystemBackup(event)">
+                                    </label>
+                                </div>
+                                <p class="text-[10px] text-slate-400 text-center italic">Backup files contain all employees, leads, and logs for this account.</p>
+                            </div>
+                            <div class="manager-only mt-6">
+                                <label class="text-[10px] font-black text-slate-400 uppercase block mb-1">Global Manager Key</label>
+                                <div class="flex gap-3">
+                                    <input type="password" id="setManagerPin" placeholder="••••••••••" maxlength="10" class="flex-1 p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 transition-all font-mono">
+                                    <button onclick="updateSecurityKeys()" class="px-6 py-3 bg-slate-900 text-white rounded-xl font-bold text-xs uppercase tracking-wider">Update</button>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="manager-only glass p-8 rounded-[2.5rem]">
+                            <h3 class="text-xl font-bold mb-6 flex items-center gap-3">
+                                <i class="ph ph-identification-badge text-indigo-500"></i> Team Lead Registry
+                            </h3>
+                            <div class="space-y-6">
+                                <div class="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                                    <div class="grid grid-cols-2 gap-3 mb-3">
+                                        <input type="text" id="newLeadName" placeholder="Lead Name" class="p-3 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                                        <input type="password" id="newLeadPin" placeholder="Access PIN" maxlength="10" class="p-3 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-mono">
+                                    </div>
+                                    <button onclick="addTeamLead()" class="w-full py-3 bg-indigo-500 text-white rounded-xl font-bold text-xs uppercase tracking-widest shadow-lg shadow-indigo-100">Register New Lead</button>
+                                </div>
+                                
+                                <div class="space-y-3" id="leadsList">
+                                    <!-- Leads list -->
+                                </div>
+                            </div>
+                        </section>
+                        
+                        <section class="glass p-8 rounded-[2.5rem]">
+                            <h3 class="text-xl font-bold mb-4 flex items-center gap-3">
+                                <i class="ph ph-calendar-check text-indigo-500"></i> Shift Policies
+                            </h3>
+                            <div class="space-y-4 text-sm text-slate-600 leading-relaxed">
+                                <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+                                    <span class="font-semibold">Day Shift Window</span>
+                                    <span class="bg-white px-3 py-1 rounded-lg border border-slate-200 font-mono font-bold">08:00 - 18:00</span>
+                                </div>
+                                <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+                                    <span class="font-semibold">Night Shift Window</span>
+                                    <span class="bg-white px-3 py-1 rounded-lg border border-slate-200 font-mono font-bold">20:00 - 08:00</span>
+                                </div>
+                                <div class="p-3 bg-indigo-50 text-indigo-800 rounded-xl text-xs">
+                                    <b>Note:</b> Leave policy dictates one Friday off every two weeks. System automatically flags Friday work based on employee rotation profiles.
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div id="modalOverlay" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center p-6 transition-opacity opacity-0">
+        
+        <!-- Log OT Modal -->
+        <div id="logModal" class="modal-content hidden glass-dark text-white rounded-[2.5rem] w-full max-w-xl p-5 sm:p-10 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <button onclick="closeModal()" class="absolute top-8 right-8 text-white/40 hover:text-white transition-colors z-[9999] cursor-pointer">
+                <i class="ph ph-x-circle text-3xl"></i>
+            </button>
+            <h3 class="text-2xl font-bold mb-8 flex items-center gap-3"><i class="ph ph-lightning-bold text-sky-400"></i> Log New Request</h3>
+            
+            <form id="otForm" class="space-y-6">
+                <div class="flex items-center justify-between mb-8">
+                    <div>
+                        <p class="text-[10px] font-black text-slate-400 uppercase block mb-1">Select Employee</p>
+                        <select id="otEmp" onchange="updateOTPreview()" required class="w-full p-4 bg-slate-800/50 border border-slate-700 rounded-2xl focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                            <!-- Emps -->
+                        </select>
+                    </div>
+                </div>
+                
+                <div id="otTypePreview" class="hidden p-4 rounded-2xl border border-sky-500/30 bg-sky-500/10 flex items-center gap-3">
+                    <i class="ph-fill ph-info text-sky-400"></i>
+                    <div class="text-xs">
+                        <p class="font-bold text-sky-300">Policy Detection</p>
+                        <p class="text-slate-400" id="otTypeMessage">Regular OT hours detected.</p>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-[10px] font-black text-slate-400 uppercase block mb-1">Date</label>
+                        <input type="date" id="otDate" required class="w-full p-4 bg-slate-800/50 border border-slate-700 rounded-2xl focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-black text-slate-400 uppercase block mb-1">Hours Logged</label>
+                        <input type="number" id="otHours" step="0.5" placeholder="0.0" readonly class="w-full p-4 bg-slate-800/50 border border-slate-700 text-sky-400 rounded-2xl font-bold text-center cursor-not-allowed">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-[10px] font-black text-slate-400 uppercase block mb-1">Duty Start</label>
+                        <input type="time" id="otStart" required onchange="calcHours()" class="w-full p-4 bg-slate-800/50 border border-slate-700 rounded-2xl focus:ring-2 focus:ring-sky-500">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-black text-slate-400 uppercase block mb-1">Duty End</label>
+                        <input type="time" id="otEnd" required onchange="calcHours()" class="w-full p-4 bg-slate-800/50 border border-slate-700 rounded-2xl focus:ring-2 focus:ring-sky-500">
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-[10px] font-black text-slate-400 uppercase block mb-1">Property Category</label>
+                        <select id="otProperty" onchange="updateOTPreview()" class="w-full p-4 bg-slate-800/50 border border-slate-700 rounded-2xl focus:ring-2 focus:ring-sky-500 text-sm">
+                            <option value="General Works">General Works / Maintenance</option>
+                            <option value="Warehouse">Warehouse Facilities</option>
+                            <option value="Openyard">Openyard / Storage Area</option>
+                            <option value="Admin Building">Admin / Corporate Building</option>
+                        </select>
+                    </div>
+                    <div id="unitToggle" class="hidden animate-in fade-in slide-in-from-top-2 duration-300">
+                        <label class="text-[10px] font-black text-slate-400 uppercase block mb-1">Specific Unit/Block Name</label>
+                        <input type="text" id="otUnit" placeholder="e.g. Block C-14, Area 3" class="w-full p-4 bg-slate-800/50 border border-slate-700 rounded-2xl focus:ring-2 focus:ring-indigo-500 text-sm">
+                    </div>
+                </div>
+
+                <!-- Quick Presets for Simple Selection -->
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="presetOT(2)" class="text-[10px] font-bold px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg hover:bg-sky-500 hover:border-sky-500 transition-all">+2 Hours</button>
+                    <button type="button" onclick="presetOT(3)" class="text-[10px] font-bold px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg hover:bg-sky-500 hover:border-sky-500 transition-all">+3 Hours</button>
+                    <button type="button" onclick="presetOT(4)" class="text-[10px] font-bold px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg hover:bg-sky-500 hover:border-sky-500 transition-all">+4 Hours</button>
+                    <button type="button" onclick="setNightOT()" class="text-[10px] font-bold px-3 py-1.5 bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 rounded-lg hover:bg-indigo-500 hover:text-white transition-all">Full Night (12h)</button>
+                </div>
+
+                <div>
+                    <label class="text-[10px] font-black text-slate-400 uppercase block mb-1">Work Description</label>
+                    <textarea id="otDesc" required placeholder="Describe task specifics..." class="w-full p-4 bg-slate-800/50 border border-slate-700 rounded-2xl focus:ring-2 focus:ring-sky-500 focus:outline-none" rows="3"></textarea>
+                </div>
+
+                <button type="submit" id="otSubmitBtn" class="w-full py-5 bg-sky-500 text-white rounded-[2rem] font-bold text-lg shadow-2xl shadow-sky-900/40 hover:bg-sky-600 hover:-translate-y-1 active:translate-y-0 transition-all flex items-center justify-center gap-3">
+                    <i class="ph ph-paper-plane-tilt"></i> Submit for Approval
+                </button>
+            </form>
+        </div>
+
+        <!-- Add Employee Modal -->
+        <div id="empModal" class="modal-content hidden glass-dark text-white rounded-[2.5rem] w-full max-w-md p-5 sm:p-10 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <button onclick="closeModal()" class="absolute top-8 right-8 text-white/40 hover:text-white transition-colors z-[9999] cursor-pointer">
+                <i class="ph ph-x-circle text-3xl"></i>
+            </button>
+            <h3 id="empModalTitle" class="text-2xl font-bold mb-8 flex items-center gap-3"><i class="ph ph-user-plus-bold text-indigo-400"></i> New Personnel</h3>
+            
+            <form id="empForm" class="space-y-6">
+                <style>
+                    @media print {
+                        body { background: white !important; font-family: 'Outfit', sans-serif; display: block !important; }
+                        aside, header, nav, .tab-buttons, #modalOverlay, #toastContainer, .neo-button, .nav-btn, button { display: none !important; }
+                        main { padding: 0 !important; margin: 0 !important; display: block !important; }
+                        #tabContentArea { display: none !important; }
+                        .glass, .tab-content { display: none !important; }
+                        #printArea { display: block !important; width: 100%; position: absolute; top: 0; left: 0; padding: 0 !important; }
+                        .print-table { color: black !important; border: 1px solid #000 !important; }
+                        .print-table th, .print-table td { border: 1px solid #000 !important; color: black !important; padding: 8px !important; }
+                        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                    }
+                    #printArea { display: none; color: black; }
+                    .print-table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 10px; }
+                    .print-table th { background: #f0f0f0 !important; color: black !important; text-align: left; font-weight: bold; }
+                    .print-table td { background: white !important; }
+                </style>
+                <input type="hidden" id="editEmpId">
+                <div>
+                    <label class="text-[10px] font-black text-slate-400 uppercase block mb-1">Full Name</label>
+                    <input type="text" id="empName" required placeholder="e.g. Samuel Jackson" class="w-full p-4 bg-slate-800/50 border border-slate-700 rounded-2xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                
+                <div>
+                    <label class="text-[10px] font-black text-slate-400 uppercase block mb-1">Shift Type</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="flex items-center gap-3 p-4 bg-slate-800/50 rounded-2xl border border-slate-700 cursor-pointer hover:ring-2 hover:ring-indigo-500 transition-all">
+                            <input type="radio" name="shift" value="day" checked class="accent-indigo-500">
+                            <div>
+                                <p class="text-xs font-bold leading-tight">Day Shift</p>
+                                <p class="text-[9px] text-slate-400">08:00 - 18:00</p>
+                            </div>
+                        </label>
+                        <label class="flex items-center gap-3 p-4 bg-slate-800/50 rounded-2xl border border-slate-700 cursor-pointer hover:ring-2 hover:ring-indigo-500 transition-all">
+                            <input type="radio" name="shift" value="night" class="accent-indigo-500">
+                            <div>
+                                <p class="text-xs font-bold leading-tight">Night Shift</p>
+                                <p class="text-[9px] text-slate-400">20:00 - 08:00</p>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="p-4 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl space-y-3">
+                    <p class="text-[11px] font-bold text-indigo-300 uppercase">Leave Rotation (Manual Toggle)</p>
+                    <p class="text-xs text-slate-400">Set "Off" Fridays for this month:</p>
+                    <div id="fridayPicker" class="grid grid-cols-4 gap-2">
+                        <!-- Dates -->
+                    </div>
+                </div>
+
+                <button type="submit" class="neo-button w-full py-4 bg-indigo-500 text-white rounded-2xl font-bold text-lg">Save Profile</button>
+            </form>
+        </div>
+
+        <!-- History Modal -->
+        <div id="historyModal" class="modal-content hidden glass-dark text-white rounded-[2.5rem] w-full max-w-4xl p-5 sm:p-10 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <button onclick="closeModal()" class="absolute top-8 right-8 text-white/40 hover:text-white transition-colors z-[9999] cursor-pointer">
+                <i class="ph ph-x-circle text-3xl"></i>
+            </button>
+            <h3 class="text-2xl font-bold mb-8 flex items-center gap-3"><i class="ph ph-history-bold text-sky-400"></i> Roster Audit Trail</h3>
+            
+            <div class="glass bg-white/5 rounded-3xl overflow-hidden border border-white/10">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-white/10 border-b border-white/10">
+                            <tr>
+                                <th class="px-6 py-4 font-bold text-[10px] uppercase tracking-widest text-slate-400">Personnel</th>
+                                <th class="px-6 py-4 font-bold text-[10px] uppercase tracking-widest text-slate-400">Rotation Start</th>
+                                <th class="px-6 py-4 font-bold text-[10px] uppercase tracking-widest text-slate-400">Rotation End</th>
+                                <th class="px-6 py-4 font-bold text-[10px] uppercase tracking-widest text-slate-400">Duration</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody" class="divide-y divide-white/5">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Print Layout (Secretly populated and printed) -->
+    <div id="printArea">
+        <div class="flex items-start justify-between border-b-2 border-black pb-8 mb-8">
+            <div>
+                <h1 class="text-2xl font-black uppercase tracking-widest">Pending Approval Report</h1>
+                <p class="text-sm text-slate-600 mt-1" id="print-subtitle"></p>
+            </div>
+            <div class="text-right">
+                <p class="text-xs font-bold">Report Date: <span id="print-now">--/--/--</span></p>
+                <p class="text-[10px] text-slate-400">Generated via EIC Portal</p>
+            </div>
+        </div>
+
+        <div id="print-content">
+            <!-- Dynamic Table Added Here -->
+        </div>
+
+        <div id="printSignature" class="signature-section mt-20 pt-10 border-t border-slate-200 hidden">
+            <div class="flex justify-between items-end">
+                <div class="space-y-12">
+                    <div>
+                        <div class="w-64 border-b border-black mb-1"></div>
+                        <p class="text-[10px] font-bold uppercase">Authorized Manager Signature</p>
+                    </div>
+                    <div>
+                        <div class="w-64 border-b border-black mb-1"></div>
+                        <p class="text-[10px] font-bold uppercase">Management Approval Seal / Date</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toastContainer" class="fixed bottom-6 right-6 z-[100] flex flex-col gap-3"></div>
+
+    <!-- Scripts -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, serverTimestamp, getDoc, setDoc, query, where, orderBy, getDocs } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+
+        // CONFIG
+        const firebaseConfig = {
+            apiKey: "AIzaSyCeTnyF6MhuB-PIYh68qhO-JYLagl9Ex0I",
+            authDomain: "eic-ot.firebaseapp.com",
+            projectId: "eic-ot",
+            storageBucket: "eic-ot.firebasestorage.app",
+            messagingSenderId: "90223578007",
+            appId: "1:90223578007:web:bc3b7c5b1a83b9628f92d2"
+        };
+        const appId = 'default-ot-app';
+
+        // INIT
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // STATE
+        let currentUser = null;
+        let userRole = null; // 'manager' | 'lead'
+        let entries = [];
+        let employees = [];
+        let chartInstances = {};
+        
+        onAuthStateChanged(auth, user => {
+            currentUser = user;
+        });
+
+        // REFS
+        const employeesRef = collection(db, 'artifacts', appId, 'public', 'data', 'employees');
+        const leadsRef = collection(db, 'artifacts', appId, 'public', 'data', 'team_leads');
+        const historyRef = collection(db, 'artifacts', appId, 'public', 'data', 'roster_history');
+        const entriesRef = collection(db, 'artifacts', appId, 'public', 'data', 'overtime_entries');
+        const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'config', 'settings');
+        const activityRef = collection(db, 'artifacts', appId, 'public', 'data', 'activity_logs');
+
+        // --- AUTH LOGIC ---
+        const handleLogin = async () => {
+            const pin = document.getElementById('pinInput').value;
+            const btn = document.getElementById('loginBtn');
+            const ogHtml = btn.innerHTML;
+            
+            btn.innerHTML = `<i class="ph ph-spinner animate-spin"></i> Authenticating...`;
+            btn.disabled = true;
+
+            try {
+                // Ensure auth is ready
+                if (!auth.currentUser) {
+                    await signInAnonymously(auth);
+                }
+                
+                const settingsSnap = await getDoc(settingsRef);
+                const settings = settingsSnap.exists() ? settingsSnap.data() : { managerPin: '8891190911' };
+
+                // 1. Check Manager PIN
+                if (pin === settings.managerPin) {
+                    userRole = 'manager';
+                    sessionStorage.setItem('ot_role', 'manager');
+                    sessionStorage.setItem('ot_user_name', 'Manager');
+                    enterApp();
+                    return;
+                } 
+
+                // 2. Check Leads Registry
+                const q = query(leadsRef, where("pin", "==", pin));
+                const leadSnap = await getDocs(q);
+                
+                if (!leadSnap.empty) {
+                    const leadData = leadSnap.docs[0].data();
+                    userRole = 'lead';
+                    sessionStorage.setItem('ot_role', 'lead');
+                    sessionStorage.setItem('ot_user_name', leadData.name);
+                    enterApp();
+                } else {
+                    showToast("Access Denied: Invalid Security Key", "error");
+                    document.getElementById('pinInput').value = '';
+                }
+            } catch(e) {
+                console.error(e);
+                showToast("System Error: Connectivity lost", "error");
+            } finally {
+                btn.innerHTML = ogHtml;
+                btn.disabled = false;
+            }
+        };
+
+        const checkSession = () => {
+            const savedRole = sessionStorage.getItem('ot_role');
+            if (savedRole) {
+                userRole = savedRole;
+                enterApp();
+            }
+        };
+
+        const enterApp = () => {
+            document.getElementById('loginScreen').classList.add('hidden');
+            const container = document.getElementById('appContainer');
+            container.classList.remove('hidden');
+            
+            document.getElementById('authBg').classList.remove('hidden');
+
+            if (userRole === 'manager') {
+                container.classList.remove('flex-col-reverse', 'md:flex-row');
+                container.classList.add('flex', 'flex-row');
+                document.getElementById('managerSidebar').classList.remove('hidden');
+                document.getElementById('managerSidebar').classList.add('flex');
+                document.querySelectorAll('.manager-only').forEach(el => el.classList.remove('hidden'));
+                document.getElementById('roleName').innerText = 'Admin Controller';
+                document.getElementById('roleIcon').innerText = 'M';
+            } else {
+                container.classList.remove('md:flex-row', 'flex-row');
+                container.classList.add('flex-col-reverse');
+                document.getElementById('leadBottomNav').classList.remove('hidden');
+                document.getElementById('leadBottomNav').classList.add('flex');
+                document.querySelectorAll('.manager-only').forEach(el => el.classList.add('hidden'));
+            }
+            
+            setTimeout(() => {
+                container.classList.remove('opacity-0', 'translate-y-10');
+            }, 10);
+
+            initListeners();
+            switchTab(userRole === 'manager' ? 'dashboard' : 'lead-dashboard');
+        };
+
+        window.logout = () => {
+            sessionStorage.removeItem('ot_role');
+            sessionStorage.removeItem('ot_user_name');
+            location.reload();
+        };
+
+        // --- UI ROUTING ---
+        window.switchTab = (tabId) => {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('sidebar-item-active', 'bg-white/60'));
+            
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            document.getElementById(`nav-${tabId}`).classList.add('sidebar-item-active');
+            
+            const titles = {
+                'lead-dashboard': { t: "Lead Access", s: "Quick overtime verification and logging" },
+                'lead-roster': { t: "Team Roster", s: "Live operational shift overview" },
+                dashboard: { t: "Command Center", s: "Real-time analytics and workforce trends" },
+                entries: { t: "Audit Logs", s: "Complete history of overtime requests" },
+                approvals: { t: "Manager Audit", s: "Pending requests awaiting confirmation" },
+                reports: { t: "Report Center", s: "Filtered analytics and compliance exports" },
+                employees: { t: "Personnel Registry", s: "Manage shifts and leave rotation profiles" },
+                settings: { t: "System Configuration", s: "Security keys and disaster recovery" }
+            };
+            
+            document.getElementById('pageTitle').innerText = titles[tabId].t;
+            document.getElementById('pageSubtitle').innerText = titles[tabId].s;
+            
+            if (tabId === 'dashboard') initCharts();
+            if (tabId === 'approvals') renderApprovalCards();
+            if (tabId === 'reports') renderReportsTable();
+        };
+
+        // --- DATABASE LISTENERS ---
+        const initListeners = () => {
+            // Employees
+            onSnapshot(employeesRef, (snap) => {
+                employees = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderEmployees();
+                renderLeadRoster();
+                populateOTDropdowns();
+            });
+
+            // Leads
+            onSnapshot(leadsRef, (snap) => {
+                const leads = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderLeads(leads);
+            });
+
+            // Active Logs
+            onSnapshot(entriesRef, (snap) => {
+                entries = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                entries.sort((a,b) => b.createdAt?.seconds - a.createdAt?.seconds);
+                renderEntries();
+                renderLeadLogs();
+                updateStats();
+                updateApprovalBadge();
+                populateReportDropdowns();
+                if(document.getElementById('tab-dashboard').offsetParent) initCharts();
+            });
+        };
+
+        const renderLeadLogs = () => {
+            const list = document.getElementById('leadRecentLogs');
+            if (!list) return;
+            
+            const currentLead = sessionStorage.getItem('ot_user_name');
+            const myLogs = entries.filter(e => e.loggedBy === currentLead).slice(0, 15);
+            
+            list.innerHTML = '';
+            if (myLogs.length === 0) {
+                list.innerHTML = '<li class="p-8 text-center text-slate-400 text-sm">No recent logs submitted by you.</li>';
+                return;
+            }
+            
+            myLogs.forEach(log => {
+                const li = document.createElement('li');
+                li.className = 'p-4 flex items-center justify-between hover:bg-slate-50 transition-colors';
+                
+                const statusMap = {
+                    pending: '<span class="px-2 py-1 bg-amber-100 text-amber-700 text-[10px] font-bold rounded-full uppercase">Pending</span>',
+                    approved: '<span class="px-2 py-1 bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded-full uppercase">Approved</span>',
+                    rejected: '<span class="px-2 py-1 bg-red-100 text-red-700 text-[10px] font-bold rounded-full uppercase">Rejected</span>'
+                };
+
+                const deleteBtnHtml = log.status === 'pending' ? `<button onclick="deleteLog('${log.id}')" class="p-2 text-red-300 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors"><i class="ph ph-trash text-lg"></i></button>` : '';
+
+                li.innerHTML = `
+                    <div class="flex items-center gap-4 w-full pe-2">
+                        <div class="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-500 shrink-0 border border-slate-200">
+                            ${log.employeeName.substring(0, 2).toUpperCase()}
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between mb-0.5">
+                                <p class="font-bold text-slate-800 text-sm leading-tight truncate pr-2">${log.employeeName}</p>
+                                <p class="text-[9px] text-slate-400 font-bold uppercase tracking-widest bg-slate-100 px-2 py-0.5 rounded-full shrink-0">${new Date(log.date).toLocaleDateString()}</p>
+                            </div>
+                            <p class="text-[10px] font-bold text-indigo-500 mb-0.5">${parseFloat(log.hours).toFixed(1)} hrs <span class="text-slate-400 font-normal font-mono mx-1">&bull; ${log.startTime} - ${log.endTime}</span></p>
+                            <p class="text-[10px] text-slate-500 line-clamp-1 italic">${log.property} ${log.unit !== '---' ? `(#${log.unit})` : ''} &bull; ${log.description}</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-col items-end gap-1 shrink-0 border-l border-slate-100 pl-3 py-1 ml-2">
+                        ${statusMap[log.status] || ''}
+                        ${deleteBtnHtml}
+                    </div>
+                `;
+                list.appendChild(li);
+            });
+        };
+
+        const renderLeadRoster = () => {
+            const list = document.getElementById('leadRosterList');
+            if (!list) return;
+            
+            list.innerHTML = '';
+            if (employees.length === 0) {
+                list.innerHTML = '<li class="p-8 text-center text-slate-400 text-sm">No employees configured.</li>';
+                return;
+            }
+
+            // Sort daytime first then night
+            const sorted = [...employees].sort((a,b) => a.shift.localeCompare(b.shift));
+
+            sorted.forEach(emp => {
+                const li = document.createElement('li');
+                li.className = 'p-4 flex items-center justify-between';
+                const isNight = emp.shift === 'night';
+                const icon = isNight ? '<i class="ph-fill ph-moon text-indigo-500"></i>' : '<i class="ph-fill ph-sun text-amber-500"></i>';
+                
+                li.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 rounded-full ${isNight ? 'bg-indigo-50' : 'bg-amber-50'} flex items-center justify-center text-lg shrink-0">
+                            ${icon}
+                        </div>
+                        <div>
+                            <p class="font-bold text-slate-800 text-sm leading-tight">${emp.name}</p>
+                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">${emp.shift} SHIFT</p>
+                        </div>
+                    </div>
+                `;
+                list.appendChild(li);
+            });
+        };
+
+        const populateReportDropdowns = () => {
+            const select = document.getElementById('reportStaff');
+            if(!select) return;
+            const current = select.value;
+            select.innerHTML = '<option value="all">Global (All Personnel)</option>';
+            employees.forEach(e => {
+                select.innerHTML += `<option value="${e.id}">${e.name}</option>`;
+            });
+            select.value = current;
+        };
+
+        // --- CORE LOGIC: OT & SHIFTS ---
+        const getFridaysInMonth = () => {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = now.getMonth();
+            const fridays = [];
+            const date = new Date(year, month, 1);
+            while (date.getMonth() === month) {
+                if (date.getDay() === 5) fridays.push(new Date(date));
+                date.setDate(date.getDate() + 1);
+            }
+            return fridays;
+        };
+
+        const isFridayOT = (emp, date) => {
+            const d = new Date(date);
+            if (d.getDay() !== 5) return false;
+            
+            // For Night Shift, every Friday is OT as they work daily
+            if (emp.shift === 'night') return true;
+            
+            // For Day Shift, check if it's one of their manual "Off" Fridays
+            const dateStr = d.toISOString().split('T')[0];
+            return (emp.offFridays || []).includes(dateStr);
+        };
+
+        const renderEmployees = () => {
+            const mainGrid = document.getElementById('employeeGrid');
+            const addCard = mainGrid.querySelector('.manager-only');
+            
+            mainGrid.innerHTML = '';
+            if (addCard) mainGrid.appendChild(addCard);
+
+            employees.forEach(e => {
+                const isNight = e.shift === 'night';
+                const card = document.createElement('div');
+                
+                card.className = `glass p-6 rounded-[2.5rem] border ${isNight ? 'border-indigo-500 ring-2 ring-indigo-500/20 bg-indigo-50/10' : 'border-slate-100'} flex flex-col items-center relative group transition-all`;
+                
+                const badge = isNight ? 
+                    `<span class="absolute top-4 left-4 text-[8px] font-black bg-indigo-500 text-white px-2 py-1 rounded-full uppercase tracking-widest"><i class="ph-fill ph-moon"></i> Active Night</span>` : '';
+                
+                const actionBtn = isNight ?
+                    `<button onclick="revertToDayShift('${e.id}')" class="manager-only mt-4 py-2 px-4 bg-white border border-slate-200 text-slate-600 rounded-xl text-[9px] font-bold uppercase transition-all hover:bg-slate-50">End Night Rotation</button>` :
+                    `<button onclick="assignToNightShift('${e.id}')" class="manager-only mt-4 py-2 px-4 bg-slate-100 text-slate-500 hover:bg-indigo-500 hover:text-white rounded-xl text-[9px] font-bold uppercase tracking-tighter transition-all">Start Night Duty</button>`;
+
+                card.innerHTML = `
+                    ${badge}
+                    <div class="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity manager-only">
+                        <button onclick="editEmployee('${e.id}')" class="p-2 bg-white text-slate-400 hover:text-sky-500 shadow-sm rounded-lg border border-slate-100"><i class="ph ph-pencil-simple"></i></button>
+                    </div>
+                    
+                    <div class="w-14 h-14 rounded-full ${isNight ? 'bg-indigo-600' : 'bg-slate-100'} flex items-center justify-center font-bold ${isNight ? 'text-white' : 'text-slate-600'} mb-3 shadow-sm">
+                        ${e.name.substring(0,2).toUpperCase()}
+                    </div>
+                    
+                    <p class="font-bold text-slate-800 text-center">${e.name}</p>
+                    <p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1">${e.shift.toUpperCase()} SHIFT</p>
+                    
+                    ${actionBtn}
+                `;
+                mainGrid.appendChild(card);
+            });
+            
+            if (userRole !== 'manager') document.querySelectorAll('.manager-only').forEach(el => el.classList.add('hidden'));
+        };
+
+        window.assignToNightShift = async (id) => {
+            const emp = employees.find(x => x.id === id);
+            if (!confirm(`Move ${emp.name} to Night Duty current roster?`)) return;
+            
+            try {
+                const activeNightArr = employees.filter(e => e.shift === 'night');
+                if (activeNightArr.length > 0) {
+                    if (confirm("End previous person's night rotation automatically?")) {
+                        for (const active of activeNightArr) {
+                            await revertToDayShift(active.id, true);
+                        }
+                    }
+                }
+
+                await updateDoc(doc(employeesRef, id), { shift: 'night' });
+                await addDoc(historyRef, {
+                    empId: id,
+                    name: emp.name,
+                    startDate: serverTimestamp(),
+                    status: 'active'
+                });
+                showToast(`${emp.name} is now on active Night Duty`, "success");
+            } catch(e) {
+                showToast("Rotation failed", "error");
+            }
+        };
+
+        window.revertToDayShift = async (id, isAuto = false) => {
+            const emp = employees.find(x => x.id === id);
+            if (!isAuto && !confirm(`Move ${emp.name} back to Day Duty?`)) return;
+
+            try {
+                await updateDoc(doc(employeesRef, id), { shift: 'day' });
+                
+                // Update History
+                const q = query(historyRef, where("empId", "==", id), where("status", "==", "active"));
+                const snap = await getDocs(q);
+                for (const d of snap.docs) {
+                    await updateDoc(d.ref, { endDate: serverTimestamp(), status: 'completed' });
+                }
+
+                if (!isAuto) showToast(`${emp.name} returned to personnel registry`, "info");
+            } catch(e) {
+                showToast("Update failed", "error");
+            }
+        };
+
+        const renderEntries = () => {
+            const tbody = document.getElementById('logTableBody');
+            tbody.innerHTML = '';
+
+            const term = document.getElementById('logSearch').value.toLowerCase();
+            const filtered = entries.filter(e => 
+                e.employeeName.toLowerCase().includes(term) || 
+                e.description.toLowerCase().includes(term)
+            );
+
+            filtered.forEach(e => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-sky-50/30 transition-colors group';
+
+                const statusMap = {
+                    pending: "bg-amber-100 text-amber-700",
+                    approved: "bg-emerald-100 text-emerald-700",
+                    rejected: "bg-red-100 text-red-700"
+                };
+
+                const isFri = e.type === 'friday_ot';
+                const typeHtml = isFri ? 
+                    `<span class="flex items-center gap-1 text-[10px] font-bold text-indigo-500 border border-indigo-100 bg-indigo-50 px-2 py-0.5 rounded-full"><i class="ph ph-calendar-star"></i> Friday OT</span>` : 
+                    `<span class="text-[10px] font-bold text-slate-400">Regular</span>`;
+
+                let actions = '';
+                if (userRole === 'manager') {
+                    actions = `
+                        <button onclick="deleteLog('${e.id}')" class="p-2 text-slate-300 hover:text-red-500 transition-colors"><i class="ph ph-trash text-lg"></i></button>
+                    `;
+                }
+
+                row.innerHTML = `
+                    <td class="px-6 py-5">
+                        <div class="font-bold text-slate-800">${e.employeeName}</div>
+                        <div class="text-[10px] text-slate-400 font-medium">${e.shift.toUpperCase()} Shift</div>
+                    </td>
+                    <td class="px-6 py-5">
+                        <div class="text-xs font-bold text-slate-600">${new Date(e.date).toLocaleDateString('en-US', {month:'short', day:'numeric'})}</div>
+                        ${typeHtml}
+                    </td>
+                    <td class="px-6 py-5">
+                        <div class="text-sm font-black text-slate-800">${parseFloat(e.hours).toFixed(1)}h</div>
+                        <div class="text-[10px] text-slate-400 font-mono">${e.startTime} - ${e.endTime}</div>
+                    </td>
+                    <td class="px-6 py-5">
+                        <div class="text-xs text-slate-500 line-clamp-2 max-w-xs">${e.description}</div>
+                    </td>
+                    <td class="px-6 py-5">
+                        <span class="status-pill ${statusMap[e.status]}">${e.status}</span>
+                    </td>
+                    <td class="px-6 py-5 text-right">
+                        ${actions}
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+            
+            // Re-render approval tab if active
+            if(document.getElementById('tab-approvals').offsetParent) renderApprovalCards();
+        };
+
+        const renderApprovalCards = () => {
+            const tbody = document.getElementById('approvalTableBody');
+            const empty = document.getElementById('approvalEmptyState');
+            const container = document.getElementById('approvalContainer');
+            
+            tbody.innerHTML = '';
+            const pending = entries.filter(e => e.status === 'pending');
+            
+            if (pending.length === 0) {
+                empty.classList.remove('hidden');
+                container.classList.add('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+            container.classList.remove('hidden');
+
+            pending.forEach(e => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-amber-50/50 transition-colors group';
+                
+                row.innerHTML = `
+                    <td class="px-6 py-5">
+                        <div class="font-bold text-slate-800">${e.employeeName}</div>
+                        <div class="text-[10px] text-slate-400 font-medium tracking-tight">${e.shift.toUpperCase()} Shift</div>
+                    </td>
+                    <td class="px-6 py-5">
+                        <div class="text-xs font-bold text-slate-700">${new Date(e.date).toLocaleDateString('en-US', {month:'short', day:'numeric'})}</div>
+                        <div class="text-[10px] text-slate-400 font-mono">${e.startTime} - ${e.endTime}</div>
+                    </td>
+                    <td class="px-6 py-5">
+                        <div class="text-base font-black text-amber-600">${parseFloat(e.hours).toFixed(1)}h</div>
+                    </td>
+                    <td class="px-6 py-5">
+                        <div class="text-xs text-slate-500 line-clamp-1 max-w-xs">${e.description}</div>
+                    </td>
+                    <td class="px-6 py-5 text-right">
+                        <div class="flex items-center justify-end gap-2">
+                            <button onclick="processApproval('${e.id}', 'rejected')" class="p-2 text-slate-300 hover:text-red-500"><i class="ph ph-x-circle text-lg"></i></button>
+                            <button onclick="processApproval('${e.id}', 'approved')" class="p-2 bg-emerald-500 text-white rounded-lg shadow-sm hover:bg-emerald-600"><i class="ph ph-check text-lg"></i></button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        };
+
+        // --- CHARTS & ANALYTICS ---
+        const initCharts = () => {
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            const pieCtx = document.getElementById('staffPieChart').getContext('2d');
+            
+            if (chartInstances.main) chartInstances.main.destroy();
+            if (chartInstances.pie) chartInstances.pie.destroy();
+
+            // Logic: Group by last 7 days
+            const last7Days = [...Array(7)].map((_, i) => {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                return d.toISOString().split('T')[0];
+            }).reverse();
+
+            const regularData = last7Days.map(date => 
+                entries.filter(e => e.date === date && e.type === 'regular' && e.status === 'approved')
+                      .reduce((sum, e) => sum + parseFloat(e.hours), 0)
+            );
+
+            const fridayData = last7Days.map(date => 
+                entries.filter(e => e.date === date && e.type === 'friday_ot' && e.status === 'approved')
+                      .reduce((sum, e) => sum + parseFloat(e.hours), 0)
+            );
+
+            chartInstances.main = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: last7Days.map(d => new Date(d).toLocaleDateString('en-US', {weekday:'short'})),
+                    datasets: [
+                        { label: 'Regular OT', data: regularData, backgroundColor: '#0ea5e9', borderRadius: 12, stack: 'a' },
+                        { label: 'Friday OT', data: fridayData, backgroundColor: '#6366f1', borderRadius: 12, stack: 'a' }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { display: false }, ticks: { font: { weight: 'bold' } } },
+                        x: { grid: { display: false }, ticks: { font: { weight: 'bold' } } }
+                    }
+                }
+            });
+
+            const dayEmps = employees.filter(e => e.shift === 'day').length;
+            const nightEmps = employees.filter(e => e.shift === 'night').length;
+
+            chartInstances.pie = new Chart(pieCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Day Shift', 'Night Shift'],
+                    datasets: [{
+                        data: [dayEmps, nightEmps],
+                        backgroundColor: ['#f59e0b', '#6366f1'],
+                        borderWidth: 0,
+                        hoverOffset: 15
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { font: { weight: 'bold' }, padding: 20 } } },
+                    cutout: '70%'
+                }
+            });
+        };
+
+        const updateStats = () => {
+            const approved = entries.filter(e => e.status === 'approved');
+            const total = approved.reduce((sum, e) => sum + parseFloat(e.hours), 0);
+            const fri = approved.filter(e => e.type === 'friday_ot').reduce((sum, e) => sum + parseFloat(e.hours), 0);
+            const pendingCount = entries.filter(e => e.status === 'pending').length;
+
+            document.getElementById('stat-totalHours').innerText = total.toFixed(1);
+            document.getElementById('stat-fridayHours').innerText = fri.toFixed(1);
+            document.getElementById('stat-staffCount').innerText = employees.length;
+            document.getElementById('stat-pendingCount').innerText = pendingCount;
+        };
+
+        const updateApprovalBadge = () => {
+            const count = entries.filter(e => e.status === 'pending').length;
+            const b = document.getElementById('approvalBadge');
+            if (count > 0) {
+                b.innerText = count;
+                b.classList.remove('hidden');
+            } else b.classList.add('hidden');
+        };
+
+        window.calcHours = () => {
+            if (typeof updateOTPreview === 'function') updateOTPreview();
+            const startStr = document.getElementById('otStart').value;
+            const endStr = document.getElementById('otEnd').value;
+            if (startStr && endStr) {
+                const toMins = t => Number(t.split(':')[0]) * 60 + Number(t.split(':')[1]);
+                let s = toMins(startStr);
+                let e = toMins(endStr);
+                if (e <= s) e += 24 * 60; // Next calendar day
+                
+                const hrs = (e - s) / 60;
+                document.getElementById('otHours').value = (Math.round(hrs * 2) / 2).toFixed(1);
+            } else {
+                document.getElementById('otHours').value = '';
+            }
+        };
+
+        // --- ACTIONS: MODALS & FORMS ---
+        window.openLogModal = () => {
+            document.getElementById('modalOverlay').classList.remove('hidden');
+            document.getElementById('modalOverlay').classList.add('flex');
+            setTimeout(() => document.getElementById('modalOverlay').classList.add('opacity-100'), 10);
+            document.getElementById('logModal').classList.remove('hidden');
+            document.getElementById('otSubmitBtn').innerHTML = `<i class="ph ph-paper-plane-tilt"></i> Submit for Approval`;
+            
+            const dp = document.getElementById('otDate');
+            dp.valueAsDate = new Date();
+            dp.max = new Date().toISOString().split("T")[0]; // Hard-block future dates natively
+        };
+
+        window.openAddEmpModal = () => {
+            document.getElementById('editEmpId').value = '';
+            document.getElementById('empModalTitle').innerHTML = `<i class="ph ph-user-plus-bold text-indigo-400"></i> New Personnel`;
+            document.getElementById('empForm').reset();
+            renderFridayPicker([]);
+            
+            document.getElementById('modalOverlay').classList.remove('hidden');
+            document.getElementById('modalOverlay').classList.add('flex');
+            setTimeout(() => document.getElementById('modalOverlay').classList.add('opacity-100'), 10);
+            document.getElementById('empModal').classList.remove('hidden');
+        };
+
+        window.editEmployee = (id) => {
+            const emp = employees.find(x => x.id === id);
+            document.getElementById('editEmpId').value = id;
+            document.getElementById('empModalTitle').innerHTML = `<i class="ph ph-pencil-line-bold text-indigo-400"></i> Edit Roster`;
+            document.getElementById('empName').value = emp.name;
+            document.querySelector(`input[name="shift"][value="${emp.shift}"]`).checked = true;
+            renderFridayPicker(emp.offFridays || []);
+            
+            document.getElementById('modalOverlay').classList.remove('hidden');
+            document.getElementById('modalOverlay').classList.add('flex');
+            setTimeout(() => document.getElementById('modalOverlay').classList.add('opacity-100'), 10);
+            document.getElementById('empModal').classList.remove('hidden');
+        };
+
+        const renderFridayPicker = (selected) => {
+            const fridays = getFridaysInMonth();
+            const picker = document.getElementById('fridayPicker');
+            picker.innerHTML = '';
+            fridays.forEach(fri => {
+                const dateStr = fri.toISOString().split('T')[0];
+                const day = fri.getDate();
+                const label = document.createElement('label');
+                label.className = 'flex flex-col items-center p-2 bg-slate-800 rounded-xl cursor-pointer hover:bg-slate-700 transition-colors border border-slate-700';
+                label.innerHTML = `
+                    <input type="checkbox" name="offFriday" value="${dateStr}" ${selected.includes(dateStr) ? 'checked' : ''} class="accent-indigo-500 mb-1">
+                    <span class="text-[10px] font-bold">${day}</span>
+                `;
+                picker.appendChild(label);
+            });
+        };
+
+        window.closeModal = () => {
+            const overlay = document.getElementById('modalOverlay');
+            overlay.classList.remove('opacity-100');
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+                document.querySelectorAll('.modal-content').forEach(m => m.classList.add('hidden'));
+            }, 300);
+            document.getElementById('otForm').reset();
+            document.getElementById('empForm').reset();
+        };
+
+        const populateOTDropdowns = () => {
+            const select = document.getElementById('otEmp');
+            select.innerHTML = '<option value="">Choose Staff Member...</option>';
+            employees.forEach(e => {
+                select.innerHTML += `<option value="${e.id}">${e.name} (${e.shift.toUpperCase()} Shift)</option>`;
+            });
+        };
+
+        // --- SUBMISSIONS ---
+        document.getElementById('otForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('otSubmitBtn');
+            const empId = document.getElementById('otEmp').value;
+            const date = document.getElementById('otDate').value;
+            const hours = parseFloat(document.getElementById('otHours').value);
+            const otStart = document.getElementById('otStart').value;
+            const otEnd = document.getElementById('otEnd').value;
+            
+            if (!empId || !date || isNaN(hours) || !otStart || !otEnd) {
+                return showToast("Please fill all requirements", "error");
+            }
+
+            const emp = employees.find(x => x.id === empId);
+            if (!emp) return showToast("Invalid Employee", "error");
+
+            // Overlap Math Engine - Absolute Cross-Day Validation
+            const toAbsoluteMins = (dateStr, timeStr) => {
+                const [y, m, d] = dateStr.split('-');
+                const baseDate = new Date(y, m - 1, d);
+                const [th, tm] = timeStr.split(':').map(Number);
+                return (baseDate.getTime() / 60000) + (th * 60 + tm);
+            };
+
+            const newS = toAbsoluteMins(date, otStart);
+            let newE = toAbsoluteMins(date, otEnd);
+            if (newE <= newS) newE += 24*60; // Adds 24h in minutes if it crosses midnight
+
+            const isOverlap = entries.some(entry => {
+                if (entry.employeeId === empId && entry.status !== 'rejected') {
+                    const eS = toAbsoluteMins(entry.date, entry.startTime);
+                    let eE = toAbsoluteMins(entry.date, entry.endTime);
+                    if (eE <= eS) eE += 24*60;
+                    
+                    // Trigger overlap if intersection exists
+                    return (newS < eE) && (newE > eS);
+                }
+                return false;
+            });
+
+            if (isOverlap) {
+                return showToast(`Time Error: An overlapping log already exists for ${emp.name} on ${date}`, "error");
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = `<i class="ph ph-spinner animate-spin"></i> Processing...`;
+
+            try {
+                const type = isFridayOT(emp, date) ? 'friday_ot' : 'regular';
+                
+                await addDoc(entriesRef, {
+                    employeeId: empId,
+                    employeeName: emp.name,
+                    shift: emp.shift,
+                    date: date,
+                    hours: hours,
+                    startTime: otStart,
+                    endTime: otEnd,
+                    description: document.getElementById('otDesc').value,
+                    property: document.getElementById('otProperty').value,
+                    unit: document.getElementById('otUnit').value || '---',
+                    status: 'pending',
+                    type: type,
+                    loggedBy: sessionStorage.getItem('ot_user_name') || 'Authorized User',
+                    createdAt: serverTimestamp()
+                });
+                
+                showToast("Request submitted for approval", "success");
+                logActivity('OT Requested', `Entry for ${emp.name} (${hours}h)`);
+                closeModal();
+            } catch(ex) {
+                console.error("Submit Error:", ex);
+                showToast("Submission failed", "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="ph ph-paper-plane-tilt"></i> Submit for Approval`;
+            }
+        };
+
+        document.getElementById('empForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editEmpId').value;
+            const name = document.getElementById('empName').value;
+            const shift = document.querySelector('input[name="shift"]:checked').value;
+            const offFridays = Array.from(document.querySelectorAll('#fridayPicker input:checked')).map(i => i.value);
+            
+            try {
+                if (id) {
+                    await updateDoc(doc(employeesRef, id), { name, shift, offFridays });
+                    showToast("Roster updated successfully", "success");
+                } else {
+                    await addDoc(employeesRef, { name, shift, offFridays, createdAt: serverTimestamp() });
+                    showToast("Personnel added to roster", "success");
+                }
+                closeModal();
+            } catch(e) {
+                showToast("Action failed: Check permissions", "error");
+            }
+        };
+
+        window.processApproval = async (id, status) => {
+            try {
+                const entry = entries.find(x => x.id === id);
+                await updateDoc(doc(entriesRef, id), { status: status });
+                await logActivity(`${status.toUpperCase()} OT`, `${entry.employeeName} - ${entry.hours}h (${entry.date})`);
+                showToast(`Request ${status === 'approved' ? 'Authenticated' : 'Discarded'}`, status === 'approved' ? "success" : "info");
+            } catch(e) {
+                showToast("Action failed", "error");
+            }
+        };
+
+        window.deleteStaff = async (id) => {
+            if(!confirm("Remove this employee from the portal?")) return;
+            await deleteDoc(doc(employeesRef, id));
+            showToast("Personnel detached", "info");
+        };
+
+        window.deleteLog = async (id) => {
+            if(!confirm("Erase this log record?")) return;
+            await deleteDoc(doc(entriesRef, id));
+            showToast("Log erased", "info");
+        };
+
+        window.updateSecurityKeys = async () => {
+            const m = document.getElementById('setManagerPin').value;
+            if (m.length < 4) return showToast("Manager Key must be at least 4 digits", "error");
+            
+            await setDoc(settingsRef, { managerPin: m }, { merge: true });
+            showToast("Manager security key updated", "success");
+            document.getElementById('setManagerPin').value = '';
+        };
+
+        window.addTeamLead = async () => {
+            const name = document.getElementById('newLeadName').value;
+            const pin = document.getElementById('newLeadPin').value;
+            
+            if (!name || pin.length < 4) return showToast("Valid name and 4+ digit PIN required", "error");
+            
+            try {
+                await addDoc(leadsRef, { name, pin, createdAt: serverTimestamp() });
+                showToast(`Lead ${name} registered successfully`, "success");
+                document.getElementById('newLeadName').value = '';
+                document.getElementById('newLeadPin').value = '';
+            } catch(e) {
+                showToast("Failed to register lead", "error");
+            }
+        };
+
+        window.renderLeads = (leads) => {
+            const container = document.getElementById('leadsList');
+            container.innerHTML = '';
+            
+            if (leads.length === 0) {
+                container.innerHTML = '<p class="text-center text-slate-400 text-xs py-4 italic">No active team leads found.</p>';
+                return;
+            }
+
+            leads.forEach(l => {
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl shadow-sm';
+                item.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-500 flex items-center justify-center font-bold text-xs">
+                            ${l.name.substring(0,2).toUpperCase()}
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-slate-800">${l.name}</p>
+                            <p class="text-[10px] text-slate-400 font-mono">Auth: •••••</p>
+                        </div>
+                    </div>
+                    <button onclick="deleteTeamLead('${l.id}')" class="p-2 text-slate-300 hover:text-red-500 transition-colors">
+                        <i class="ph ph-trash text-lg"></i>
+                    </button>
+                `;
+                container.appendChild(item);
+            });
+        };
+
+        window.deleteTeamLead = async (id) => {
+            if (!confirm("Revoke access for this Team Lead?")) return;
+            await deleteDoc(doc(leadsRef, id));
+            showToast("Team Lead access revoked", "info");
+        };
+
+        window.logActivity = async (action, details) => {
+            try {
+                await addDoc(activityRef, {
+                    action,
+                    details,
+                    user: sessionStorage.getItem('ot_user_name') || 'System',
+                    timestamp: serverTimestamp()
+                });
+            } catch(e) { console.error("Logging failed", e); }
+        };
+
+        // --- REPORT CENTER ENGINE ---
+        window.renderReportsTable = async () => {
+            const type = document.getElementById('reportType').value;
+            const start = document.getElementById('reportStart').value;
+            const end = document.getElementById('reportEnd').value;
+            const staffFilter = document.getElementById('reportStaff').value;
+            
+            const head = document.getElementById('reportTableHead');
+            const body = document.getElementById('reportTableBody');
+            const empty = document.getElementById('reportEmpty');
+            
+            body.innerHTML = '<tr><td colspan="10" class="p-20 text-center"><i class="ph ph-spinner animate-spin text-2xl text-indigo-500"></i></td></tr>';
+            
+            let data = [];
+            let columns = [];
+
+            if (type === 'pending' || type === 'approved') {
+                columns = ['Employee', 'Date', 'Timing', 'Hours', 'Property', 'Unit', 'Type', 'Logged By'];
+                data = entries.filter(e => {
+                    if (type === 'pending' && e.status !== 'pending') return false;
+                    if (type === 'approved' && e.status !== 'approved') return false;
+                    if (staffFilter !== 'all' && e.employeeId !== staffFilter) return false;
+                    if (start && e.date < start) return false;
+                    if (end && e.date > end) return false;
+                    return true;
+                });
+            } else if (type === 'roster') {
+                columns = ['Staff Name', 'Start Date', 'End Date', 'Duration', 'Status'];
+                const snap = await getDocs(query(historyRef, orderBy("startDate", "desc")));
+                data = snap.docs.map(d => {
+                    const h = d.data();
+                    const sDate = h.startDate?.toDate ? h.startDate.toDate().toISOString().split('T')[0] : '';
+                    const eDate = h.endDate?.toDate ? h.endDate.toDate().toISOString().split('T')[0] : 'Active';
+                    
+                    // Duration Logic
+                    const sObj = h.startDate?.toDate ? h.startDate.toDate() : new Date();
+                    const eObj = (h.endDate && h.endDate.toDate) ? h.endDate.toDate() : new Date();
+                    const diffTime = Math.abs(eObj - sObj);
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    const durationStr = `${diffDays} Day${diffDays !== 1 ? 's' : ''}`;
+
+                    return { ...h, sDate, eDate, durationStr };
+                }).filter(h => {
+                    if (start && h.sDate < start) return false;
+                    if (end && h.sDate > end) return false;
+                    return true;
+                });
+            } else if (type === 'activity') {
+                columns = ['Timestamp', 'Action', 'Details', 'User'];
+                const snap = await getDocs(query(activityRef, orderBy("timestamp", "desc")));
+                data = snap.docs.map(d => {
+                    const a = d.data();
+                    const time = a.timestamp?.toDate ? a.timestamp.toDate().toLocaleString() : 'Just now';
+                    return { ...a, time };
+                }).filter(a => {
+                    return true; // Date filters could be added here
+                });
+            }
+
+            head.innerHTML = columns.map(c => `<th class="px-6 py-4">${c}</th>`).join('');
+            body.innerHTML = '';
+
+            if (data.length === 0) {
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            data.forEach(item => {
+                let rowHtml = '';
+                if (type === 'pending' || type === 'approved') {
+                    rowHtml = `
+                        <td class="px-6 py-4 font-bold text-slate-800">${item.employeeName}</td>
+                        <td class="px-6 py-4 text-slate-500">${item.date}</td>
+                        <td class="px-6 py-4 font-mono text-[10px]">${item.startTime}-${item.endTime}</td>
+                        <td class="px-6 py-4 font-black text-indigo-600">${item.hours}h</td>
+                        <td class="px-6 py-4 text-xs font-bold text-slate-700">${item.property || 'General'}</td>
+                        <td class="px-6 py-4 text-xs text-slate-500">${item.unit || '---'}</td>
+                        <td class="px-6 py-4"><span class="px-2 py-0.5 rounded bg-slate-100 text-[9px] uppercase font-bold">${item.type}</span></td>
+                        <td class="px-6 py-4 font-bold text-sky-600">${item.loggedBy || '---'}</td>
+                    `;
+                } else if (type === 'roster') {
+                    rowHtml = `
+                        <td class="px-6 py-4 font-bold text-slate-800">${item.name}</td>
+                        <td class="px-6 py-4 text-slate-500">${item.sDate}</td>
+                        <td class="px-6 py-4 text-slate-500">${item.eDate}</td>
+                        <td class="px-6 py-4 font-black text-emerald-600">${item.durationStr}</td>
+                        <td class="px-6 py-4">
+                            <span class="px-2 py-1 rounded-full text-[9px] font-black border ${item.eDate === 'Active' ? 'border-indigo-500 text-indigo-500' : 'border-slate-200 text-slate-400'}">
+                                ${item.eDate === 'Active' ? 'CURRENTLY ON NIGHT' : 'COMPLETED'}
+                            </span>
+                        </td>
+                    `;
+                } else if (type === 'activity') {
+                    rowHtml = `
+                        <td class="px-6 py-4 font-mono text-[10px] text-slate-400">${item.time}</td>
+                        <td class="px-6 py-4 font-bold text-slate-700">${item.action}</td>
+                        <td class="px-6 py-4 text-xs text-slate-500">${item.details}</td>
+                        <td class="px-6 py-4 text-xs font-bold text-indigo-500">${item.user || 'System'}</td>
+                    `;
+                }
+                body.innerHTML += `<tr>${rowHtml}</tr>`;
+            });
+        };
+
+        window.generateExcelReport = () => {
+            const type = document.getElementById('reportType').value;
+            const body = document.getElementById('reportTableBody');
+            const rows = Array.from(body.querySelectorAll('tr'));
+            
+            if (rows.length === 0) return showToast("No data to export", "info");
+
+            const table = document.querySelector('#tab-reports table');
+            const wb = XLSX.utils.table_to_book(table, { sheet: "OT Report" });
+            XLSX.writeFile(wb, `EIC_Report_${type}_${new Date().toISOString().split('T')[0]}.xlsx`);
+            logActivity('Exported Excel', `Type: ${type}`);
+        };
+
+        window.generatePDFTable = () => {
+            const type = document.getElementById('reportType').value;
+            const staffId = document.getElementById('reportStaff').value;
+            const headRows = document.getElementById('reportTableHead').innerHTML;
+            const dataRows = document.getElementById('reportTableBody').innerHTML;
+            
+            if (!dataRows.trim() || dataRows.includes('spinner')) return showToast("No data to export", "info");
+
+            let title = `${type.toUpperCase()} Audit Report`;
+            if (staffId !== 'all') {
+                const emp = employees.find(x => x.id === staffId);
+                title = `Audit: ${emp.name}`;
+            }
+
+            document.getElementById('print-now').innerText = new Date().toLocaleDateString();
+            document.querySelector('#printArea h1').innerText = title;
+            document.getElementById('print-subtitle').innerText = "Authorized Payroll Record";
+            
+            const cleanTable = `<table class="print-table"><thead><tr>${headRows}</tr></thead><tbody>${dataRows}</tbody></table>`;
+            document.getElementById('print-content').innerHTML = cleanTable;
+            document.getElementById('printSignature').classList.add('hidden');
+            window.print();
+        };
+
+        window.generateBatchAudit = async () => {
+            const start = document.getElementById('reportStart').value;
+            const end = document.getElementById('reportEnd').value;
+            const type = document.getElementById('reportType').value;
+            
+            showToast("Generating Multi-Page Audit...", "info");
+            document.getElementById('print-content').innerHTML = '';
+            
+            let htmlConcat = '';
+            for (const emp of employees) {
+                const logs = entries.filter(e => {
+                    if (e.employeeId !== emp.id) return false;
+                    if (type === 'pending' && e.status !== 'pending') return false;
+                    if (type === 'approved' && e.status !== 'approved') return false;
+                    if (start && e.date < start) return false;
+                    if (end && e.date > end) return false;
+                    return true;
+                });
+
+                if (logs.length > 0) {
+                    htmlConcat += `
+                        <div style="page-break-after: always; padding: 20px;">
+                            <h2 style="font-size: 18px; font-weight: bold; margin-bottom: 5px;">Overtime Audit: ${emp.name}</h2>
+                            <p style="font-size: 10px; color: #666; margin-bottom: 10px;">Period: ${start || 'Start'} to ${end || 'End'}</p>
+                            <table class="print-table">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th><th>Timing</th><th>Hours</th><th>Property</th><th>Type</th><th>Auth</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${logs.map(l => `
+                                        <tr>
+                                            <td>${l.date}</td>
+                                            <td>${l.startTime}-${l.endTime}</td>
+                                            <td>${l.hours}h</td>
+                                            <td>${l.property || 'General'}</td>
+                                            <td>${l.type}</td>
+                                            <td>${l.loggedBy}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+                }
+            }
+
+            if (!htmlConcat) return showToast("No logs found for this period", "error");
+
+            document.getElementById('print-now').innerText = new Date().toLocaleDateString();
+            document.querySelector('#printArea h1').innerText = "Full Individual Audit Batch";
+            document.getElementById('print-subtitle').innerText = "Corporate Payroll Submission";
+            document.getElementById('print-content').innerHTML = htmlConcat;
+            document.getElementById('printSignature').classList.add('hidden');
+            window.print();
+        };
+
+        window.exportCSV = () => {
+            const approved = entries.filter(e => e.status === 'approved');
+            let csv = "Employee,Date,Start,End,Hours,Shift,Type,Task\n";
+            approved.forEach(e => {
+                csv += `"${e.employeeName}","${e.date}","${e.startTime}","${e.endTime}","${e.hours}","${e.shift}","${e.type}","${e.description.replace(/"/g, '""')}"\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.setAttribute('hidden', '');
+            a.setAttribute('href', url);
+            a.setAttribute('download', `OT_Report_${new Date().toISOString().split('T')[0]}.csv`);
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        };
+
+        window.showToast = (msg, type = 'info') => {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-500 text-white',
+                error: 'bg-red-500 text-white',
+                info: 'bg-slate-900 text-white'
+            };
+            const icons = { success: 'ph-check-circle', error: 'ph-warning-circle', info: 'ph-info' };
+            
+            toast.className = `${colors[type]} px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 transform translate-y-10 opacity-0 transition-all duration-300`;
+            toast.innerHTML = `<i class="ph ${icons[type]} text-xl"></i> <span class="text-sm font-bold">${msg}</span>`;
+            container.appendChild(toast);
+            
+            setTimeout(() => toast.classList.remove('translate-y-10', 'opacity-0'), 10);
+            setTimeout(() => {
+                toast.classList.add('translate-y-10', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        };
+
+        // --- INIT ---
+        checkSession();
+        document.getElementById('loginBtn').onclick = handleLogin;
+        document.getElementById('pinInput').onkeypress = (e) => { if(e.key === 'Enter') handleLogin(); };
+
+        // Search listener
+        document.getElementById('logSearch').oninput = renderEntries;
+
+        window.updateOTPreview = () => {
+            const empId = document.getElementById('otEmp').value;
+            const date = document.getElementById('otDate').value;
+            const property = document.getElementById('otProperty').value;
+            const preview = document.getElementById('otTypePreview');
+            const msg = document.getElementById('otTypeMessage');
+            const unitToggle = document.getElementById('unitToggle');
+            
+            // Toggle Unit Name visibility
+            if (property !== "General Works") {
+                unitToggle.classList.remove('hidden');
+            } else {
+                unitToggle.classList.add('hidden');
+            }
+
+            if (!empId || !date) {
+                preview.classList.add('hidden');
+                return;
+            }
+
+            const emp = employees.find(x => x.id === empId);
+            const isFri = isFridayOT(emp, date);
+            
+            preview.classList.remove('hidden');
+            if (isFri) {
+                preview.classList.add('border-indigo-500/30', 'bg-indigo-500/10');
+                preview.classList.remove('border-sky-500/30', 'bg-sky-500/10');
+                msg.innerHTML = `<span class="text-indigo-400 font-bold">FRIDAY OT</span> - This entry falls on an Off-Day / Night-Shift Friday policy.`;
+            } else {
+                preview.classList.remove('border-indigo-500/30', 'bg-indigo-500/10');
+                preview.classList.add('border-sky-500/30', 'bg-sky-500/10');
+                msg.innerHTML = `<span class="text-sky-400 font-bold">REGULAR OT</span> - This falls within a standard work week rotation.`;
+            }
+        };
+
+        // Auto-Calculation logic unified into calcHours()
+        
+        window.presetOT = (hours) => {
+            const empId = document.getElementById('otEmp').value;
+            if (!empId) return showToast("Select employee first", "info");
+            
+            const emp = employees.find(x => x.id === empId);
+            const startTime = emp.shift === 'day' ? "18:00" : "08:00"; // Start OT after shift ends
+            
+            const [sh, sm] = startTime.split(':').map(Number);
+            let endMins = (sh * 60 + sm) + (hours * 60);
+            
+            const eh = Math.floor((endMins / 60) % 24);
+            const em = endMins % 60;
+            const endTime = `${String(eh).padStart(2,'0')}:${String(em).padStart(2,'0')}`;
+            
+            document.getElementById('otStart').value = startTime;
+            document.getElementById('otEnd').value = endTime;
+            calcHours();
+        };
+
+        window.setNightOT = () => {
+            document.getElementById('otStart').value = "20:00";
+            document.getElementById('otEnd').value = "08:00";
+            calcHours();
+        };
+
+        // --- DISASTER RECOVERY & MASTER EXPORT ---
+        window.exportFullSystem = async () => {
+            showToast("Generating Master Excel...", "info");
+            try {
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(employees), "Employees");
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(entries), "OT Logs");
+                
+                const rosterSnap = await getDocs(historyRef);
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rosterSnap.docs.map(d => d.data())), "Roster History");
+                
+                const actSnap = await getDocs(activityRef);
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(actSnap.docs.map(d => d.data())), "System Activity");
+                
+                XLSX.writeFile(wb, `EIC_MASTER_EXPORT_${new Date().toISOString().split('T')[0]}.xlsx`);
+                logActivity('Master Export', 'Full system Excel download');
+            } catch(e) { showToast("Excel Export Failed", "error"); }
+        };
+
+        window.downloadBackup = async () => {
+            showToast("Preparing Backup...", "info");
+            const data = {
+                employees,
+                entries,
+                roster_history: (await getDocs(historyRef)).docs.map(d => d.data()),
+                activity_logs: (await getDocs(activityRef)).docs.map(d => d.data()),
+                timestamp: new Date().toISOString()
+            };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `EIC_Backup_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            logActivity('System Backup', 'JSON snapshot downloaded');
+        };
+
+        window.importSystemBackup = async (event) => {
+            const file = event.target.files[0];
+            if (!file || !confirm("Overwrite/append data to system?")) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    showToast("Restoring Registry...", "info");
+                    if (data.employees) for (const emp of data.employees) await addDoc(employeesRef, emp);
+                    if (data.entries) for (const entry of data.entries) await addDoc(entriesRef, entry);
+                    showToast("Full Restore Complete", "success");
+                    logActivity('System Restore', 'Full JSON import');
+                    setTimeout(() => location.reload(), 1500);
+                } catch(err) { showToast("Import Failed", "error"); }
+            };
+            reader.readAsText(file);
+        };
+
+        window.openRosterHistory = async () => {
+            const modal = document.getElementById('historyModal');
+            const tbody = document.getElementById('historyTableBody');
+            tbody.innerHTML = '<tr><td colspan="4" class="p-10 text-center"><i class="ph ph-spinner animate-spin text-2xl"></i></td></tr>';
+            
+            document.getElementById('modalOverlay').classList.remove('hidden', 'opacity-0');
+            document.getElementById('modalOverlay').classList.add('flex', 'opacity-100');
+            modal.classList.remove('hidden');
+
+            try {
+                const q = query(historyRef, orderBy("startDate", "desc"));
+                const snap = await getDocs(q);
+                tbody.innerHTML = '';
+                
+                if (snap.empty) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="p-10 text-center text-slate-400">No rotation history found.</td></tr>';
+                    return;
+                }
+
+                snap.forEach(doc => {
+                    const h = doc.data();
+                    const start = h.startDate?.toDate ? h.startDate.toDate() : new Date();
+                    const end = h.endDate?.toDate ? h.endDate.toDate() : null;
+                    
+                    let duration = "Active Rotation";
+                    if (end) {
+                        const diff = Math.floor((end - start) / (1000 * 60 * 60 * 24));
+                        duration = `${diff} days`;
+                    }
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td class="px-6 py-4">
+                                <div class="font-bold text-white">${h.name}</div>
+                            </td>
+                            <td class="px-6 py-4 text-slate-400 text-xs">${start.toLocaleDateString()}</td>
+                            <td class="px-6 py-4 text-slate-400 text-xs">${end ? end.toLocaleDateString() : '---'}</td>
+                            <td class="px-6 py-4 text-center">
+                                <span class="px-3 py-1 rounded-full text-[9px] font-black border ${end ? 'border-white/10 text-slate-500' : 'border-indigo-500 text-indigo-400 uppercase tracking-tighter'}">
+                                    ${duration}
+                                </span>
+                            </td>
+                        </tr>
+                    `;
+                });
+            } catch(e) {
+                console.error(e);
+                tbody.innerHTML = '<tr><td colspan="4" class="p-10 text-center text-red-400">Failed to load history</td></tr>';
+            }
+        };
+
+        window.printRequest = (id) => {
+            const e = entries.find(x => x.id === id);
+            if (!e) return;
+            
+            document.getElementById('print-now').innerText = new Date().toLocaleDateString();
+            document.getElementById('print-subtitle').innerText = "Individual Overtime Verification Form";
+            const table = `
+                <table class="print-table">
+                    <thead><tr><th>Personnel</th><th>Date</th><th>Timing</th><th>Total</th><th>Work Summary</th></tr></thead>
+                    <tbody>
+                        <tr>
+                            <td>${e.employeeName}</td>
+                            <td>${new Date(e.date).toLocaleDateString()}</td>
+                            <td>${e.startTime} - ${e.endTime} (${e.shift.toUpperCase()})</td>
+                            <td>${e.hours}h</td>
+                            <td>${e.description}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            `;
+            document.getElementById('print-content').innerHTML = table;
+            window.print();
+        };
+
+        window.printPendingReport = () => {
+            const pending = entries.filter(e => e.status === 'pending');
+            if (pending.length === 0) return showToast("No pending requests found to print", "info");
+
+            document.getElementById('print-now').innerText = new Date().toLocaleDateString();
+            document.querySelector('#printArea h1').innerText = "Pending Approval Report";
+            document.getElementById('print-subtitle').innerText = "";
+            document.getElementById('printSignature').classList.add('hidden');
+            
+            let html = `<table class="print-table">
+                <thead><tr><th>Employee</th><th>Date</th><th>Timing</th><th>Hours</th><th>Description</th></tr></thead>
+                <tbody>`;
+            
+            pending.sort((a,b) => new Date(a.date) - new Date(b.date)).forEach(e => {
+                html += `<tr>
+                    <td>${e.employeeName}</td>
+                    <td>${new Date(e.date).toLocaleDateString()}</td>
+                    <td>${e.startTime} - ${e.endTime}</td>
+                    <td>${e.hours}h</td>
+                    <td>${e.description}</td>
+                </tr>`;
+            });
+            
+            html += `</tbody></table>`;
+            document.getElementById('print-content').innerHTML = html;
+            window.print();
+        };
+    </script>
+</body>
+</html>
