@@ -256,9 +256,9 @@
                             </div>
                         </div>
                         <div class="glass p-6 rounded-[2rem] border-b-4 border-b-indigo-500">
-                            <p class="text-xs font-bold text-slate-400 uppercase mb-1">Friday Premium</p>
-                            <h3 class="text-3xl font-black text-slate-800" id="stat-fridayHours">0.0</h3>
-                            <p class="text-[10px] text-slate-400 font-medium mt-1">Leave Policy OT</p>
+                            <p class="text-xs font-bold text-slate-400 uppercase mb-1">Off-Day OT</p>
+                            <h3 class="text-3xl font-black text-slate-800" id="stat-restDayHours">0.0</h3>
+                            <p class="text-[10px] text-slate-400 font-medium mt-1">Off-Day Policy OT</p>
                         </div>
                         <div class="glass p-6 rounded-[2rem] border-b-4 border-b-emerald-500">
                             <p class="text-xs font-bold text-slate-400 uppercase mb-1">Staff Engaged</p>
@@ -281,7 +281,7 @@
                                         <div class="w-1.5 h-1.5 rounded-full bg-sky-500"></div> Regular OT
                                     </span>
                                     <span class="flex items-center gap-1 text-xs font-bold text-indigo-500 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100">
-                                        <div class="w-1.5 h-1.5 rounded-full bg-indigo-500"></div> Friday OT
+                                        <div class="w-1.5 h-1.5 rounded-full bg-indigo-500"></div> Off-Day OT
                                     </span>
                                 </div>
                             </div>
@@ -523,7 +523,7 @@
                                     <span class="bg-white px-3 py-1 rounded-lg border border-slate-200 font-mono font-bold">20:00 - 08:00</span>
                                 </div>
                                 <div class="p-3 bg-indigo-50 text-indigo-800 rounded-xl text-xs">
-                                    <b>Note:</b> Leave policy dictates one Friday off every two weeks. System automatically flags Friday work based on employee rotation profiles.
+                                    <b>Note (Off-Day OT):</b> Work performed on an employee's scheduled day off is logged as Off-Day OT. The system enforces this automatically using their profile.
                                 </div>
                             </div>
                         </section>
@@ -670,11 +670,28 @@
                     </div>
                 </div>
 
-                <div class="p-4 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl space-y-3">
-                    <p class="text-[11px] font-bold text-indigo-300 uppercase">Leave Rotation (Manual Toggle)</p>
-                    <p class="text-xs text-slate-400">Set "Off" Fridays for this month:</p>
-                    <div id="fridayPicker" class="grid grid-cols-4 gap-2">
-                        <!-- Dates -->
+                <div>
+                    <label class="text-[10px] font-black text-slate-400 uppercase block mb-1">Primary Duty</label>
+                    <input type="text" id="empDutyTitle" placeholder="e.g. Electrician, Security, Operator" class="w-full p-4 bg-slate-800/50 border border-slate-700 rounded-2xl focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                </div>
+
+                <div class="p-4 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl space-y-4">
+                    <div>
+                        <label class="text-[10px] font-bold text-indigo-300 uppercase block mb-1">Leave Policy Cycle</label>
+                        <select id="empLeaveCycle" onchange="renderLeavePolicyUI()" class="w-full p-3 bg-slate-800/50 border border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 text-sm">
+                            <option value="weekly">Weekly Rotation</option>
+                            <option value="biweekly">Bi-Weekly (Every 2 Weeks)</option>
+                            <option value="none">No Fixed Rest Days (Continuous)</option>
+                        </select>
+                    </div>
+
+                    <div id="leaveDaysContainer">
+                        <label class="text-[10px] font-bold text-indigo-300 uppercase block mb-1">Days Off Per Cycle</label>
+                        <input type="number" id="empLeaveDays" min="1" max="4" value="1" oninput="renderLeavePolicyUI()" class="w-full p-3 bg-slate-800/50 border border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 text-sm">
+                    </div>
+
+                    <div id="leavePolicyDynamicUI" class="space-y-2">
+                        <!-- JS injected content -->
                     </div>
                 </div>
 
@@ -1031,28 +1048,68 @@
         };
 
         // --- CORE LOGIC: OT & SHIFTS ---
-        const getFridaysInMonth = () => {
-            const now = new Date();
-            const year = now.getFullYear();
-            const month = now.getMonth();
-            const fridays = [];
-            const date = new Date(year, month, 1);
-            while (date.getMonth() === month) {
-                if (date.getDay() === 5) fridays.push(new Date(date));
-                date.setDate(date.getDate() + 1);
-            }
-            return fridays;
-        };
-
-        const isFridayOT = (emp, date) => {
+        const isRestDayOT = (emp, date) => {
             const d = new Date(date);
-            if (d.getDay() !== 5) return false;
-            
-            // For Night Shift, every Friday is OT as they work daily
-            if (emp.shift === 'night') return true;
-            
-            // For Day Shift, check if it's one of their manual "Off" Fridays
             const dateStr = d.toISOString().split('T')[0];
+            
+            // 1. Advanced Anchor Engine
+            if (emp.leaveConfig) {
+                if (emp.leaveConfig.cycle === 'none') return false;
+                
+                if (emp.leaveConfig.cycle === 'weekly') {
+                    return (emp.leaveConfig.items || []).includes(d.getDay());
+                }
+                
+                if (emp.leaveConfig.cycle === 'biweekly') {
+                    for (const anchorStr of (emp.leaveConfig.items || [])) {
+                        if (!anchorStr) continue;
+                        const anchor = new Date(anchorStr);
+                        // Standardize subtraction across UTC exactly 24 hours per day
+                        const diffMs = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - 
+                                       Date.UTC(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+                        
+                        const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+                        if (diffDays % 14 === 0) return true;
+                    }
+                    return false;
+                }
+            }
+
+            // 2. Modern Policy Engine (For previously migrated staff)
+            const policy = emp.restDay;
+            if (policy) {
+                if (policy === 'none') return false;
+                
+                // Derive target day of week (e.g., '5' for Friday)
+                const targetDay = parseInt(policy.slice(-1));
+                if (d.getDay() !== targetDay) return false;
+                
+                // Regular Weekly Shift (e.g., '5', '0', '6')
+                if (policy.length === 1) return true;
+                
+                const dateNum = d.getDate();
+                
+                // Mathematical Bi-Weekly Rules
+                if (policy.startsWith('alt_1_3')) {
+                    // Falls in week 1, week 3, or week 5
+                    return (dateNum <= 7) || (dateNum >= 15 && dateNum <= 21) || (dateNum >= 29);
+                }
+                if (policy.startsWith('alt_2_4')) {
+                    // Falls in week 2 or week 4
+                    return (dateNum >= 8 && dateNum <= 14) || (dateNum >= 22 && dateNum <= 28);
+                }
+                if (policy.startsWith('first_last')) {
+                    // Is it the 1st week? Or is there no targetDay exactly 7 days later?
+                    const testD = new Date(d);
+                    testD.setDate(d.getDate() + 7);
+                    const isLast = testD.getMonth() !== d.getMonth();
+                    return (dateNum <= 7) || isLast;
+                }
+            }
+            
+            // Legacy Fallback (For un-migrated employees)
+            if (d.getDay() !== 5) return false;
+            if (emp.shift === 'night') return true;
             return (emp.offFridays || []).includes(dateStr);
         };
 
@@ -1087,7 +1144,7 @@
                     </div>
                     
                     <p class="font-bold text-slate-800 text-center">${e.name}</p>
-                    <p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1">${e.shift.toUpperCase()} SHIFT</p>
+                    <p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1">${e.dutyTitle || e.shift + ' Duty'}</p>
                     
                     ${actionBtn}
                 `;
@@ -1164,9 +1221,9 @@
                     rejected: "bg-red-100 text-red-700"
                 };
 
-                const isFri = e.type === 'friday_ot';
-                const typeHtml = isFri ? 
-                    `<span class="flex items-center gap-1 text-[10px] font-bold text-indigo-500 border border-indigo-100 bg-indigo-50 px-2 py-0.5 rounded-full"><i class="ph ph-calendar-star"></i> Friday OT</span>` : 
+                const isRest = e.type === 'friday_ot' || e.type === 'rest_day_ot';
+                const typeHtml = isRest ? 
+                    `<span class="flex items-center gap-1 text-[10px] font-bold text-indigo-500 border border-indigo-100 bg-indigo-50 px-2 py-0.5 rounded-full"><i class="ph ph-calendar-star"></i> Off-Day OT</span>` : 
                     `<span class="text-[10px] font-bold text-slate-400">Regular</span>`;
 
                 let actions = '';
@@ -1273,7 +1330,7 @@
             );
 
             const fridayData = last7Days.map(date => 
-                entries.filter(e => e.date === date && e.type === 'friday_ot' && e.status === 'approved')
+                entries.filter(e => e.date === date && (e.type === 'friday_ot' || e.type === 'rest_day_ot') && e.status === 'approved')
                       .reduce((sum, e) => sum + parseFloat(e.hours), 0)
             );
 
@@ -1283,7 +1340,7 @@
                     labels: last7Days.map(d => new Date(d).toLocaleDateString('en-US', {weekday:'short'})),
                     datasets: [
                         { label: 'Regular OT', data: regularData, backgroundColor: '#0ea5e9', borderRadius: 12, stack: 'a' },
-                        { label: 'Friday OT', data: fridayData, backgroundColor: '#6366f1', borderRadius: 12, stack: 'a' }
+                        { label: 'Off-Day OT', data: fridayData, backgroundColor: '#6366f1', borderRadius: 12, stack: 'a' }
                     ]
                 },
                 options: {
@@ -1323,11 +1380,11 @@
         const updateStats = () => {
             const approved = entries.filter(e => e.status === 'approved');
             const total = approved.reduce((sum, e) => sum + parseFloat(e.hours), 0);
-            const fri = approved.filter(e => e.type === 'friday_ot').reduce((sum, e) => sum + parseFloat(e.hours), 0);
+            const fri = approved.filter(e => e.type === 'friday_ot' || e.type === 'rest_day_ot').reduce((sum, e) => sum + parseFloat(e.hours), 0);
             const pendingCount = entries.filter(e => e.status === 'pending').length;
 
             document.getElementById('stat-totalHours').innerText = total.toFixed(1);
-            document.getElementById('stat-fridayHours').innerText = fri.toFixed(1);
+            document.getElementById('stat-restDayHours').innerText = fri.toFixed(1);
             document.getElementById('stat-staffCount').innerText = employees.length;
             document.getElementById('stat-pendingCount').innerText = pendingCount;
         };
@@ -1371,11 +1428,54 @@
             dp.max = new Date().toISOString().split("T")[0]; // Hard-block future dates natively
         };
 
+        window.renderLeavePolicyUI = () => {
+            const cycle = document.getElementById('empLeaveCycle').value;
+            const daysContainer = document.getElementById('leaveDaysContainer');
+            const dynamicUI = document.getElementById('leavePolicyDynamicUI');
+            const daysCount = parseInt(document.getElementById('empLeaveDays').value) || 1;
+            
+            if (cycle === 'none') {
+                daysContainer.classList.add('hidden');
+                dynamicUI.innerHTML = '';
+                return;
+            }
+            
+            daysContainer.classList.remove('hidden');
+            let html = '';
+            
+            if (cycle === 'weekly') {
+                html += `<label class="text-[10px] font-bold text-indigo-300 uppercase block mb-2">Select Target Day(s)</label><div class="grid grid-cols-4 gap-2">`;
+                const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                days.forEach((day, i) => {
+                    html += `
+                        <label class="flex items-center gap-1 p-2 bg-slate-800 rounded-lg cursor-pointer hover:bg-slate-700 border border-slate-700 text-[10px] font-bold">
+                            <input type="checkbox" name="empWeeklyDays" value="${i}" class="accent-indigo-500"> ${day}
+                        </label>`;
+                });
+                html += `</div>`;
+            } else if (cycle === 'biweekly') {
+                html += `<label class="text-[10px] font-bold text-indigo-300 uppercase block mb-2">Select Initial Anchor Date(s)</label>`;
+                for (let i = 0; i < daysCount; i++) {
+                    html += `<input type="date" name="empBiweeklyDates" required class="w-full p-3 bg-slate-800/50 border border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 text-sm mb-2 accent-indigo-500">`;
+                }
+            }
+            
+            dynamicUI.innerHTML = html;
+        };
+
         window.openAddEmpModal = () => {
             document.getElementById('editEmpId').value = '';
             document.getElementById('empModalTitle').innerHTML = `<i class="ph ph-user-plus-bold text-indigo-400"></i> New Personnel`;
             document.getElementById('empForm').reset();
-            renderFridayPicker([]);
+            document.getElementById('empDutyTitle').value = '';
+            
+            document.getElementById('empLeaveCycle').value = 'weekly';
+            document.getElementById('empLeaveDays').value = '1';
+            renderLeavePolicyUI();
+            setTimeout(() => {
+                const cb = document.querySelector('input[name="empWeeklyDays"][value="5"]');
+                if(cb) cb.checked = true; // Default Friday
+            }, 50);
             
             document.getElementById('modalOverlay').classList.remove('hidden');
             document.getElementById('modalOverlay').classList.add('flex');
@@ -1388,30 +1488,33 @@
             document.getElementById('editEmpId').value = id;
             document.getElementById('empModalTitle').innerHTML = `<i class="ph ph-pencil-line-bold text-indigo-400"></i> Edit Roster`;
             document.getElementById('empName').value = emp.name;
+            document.getElementById('empDutyTitle').value = emp.dutyTitle || '';
             document.querySelector(`input[name="shift"][value="${emp.shift}"]`).checked = true;
-            renderFridayPicker(emp.offFridays || []);
+            
+            // Legacy Migration map into dynamic object representation
+            const config = emp.leaveConfig || { cycle: 'weekly', count: 1, items: [ emp.restDay ? parseInt(emp.restDay.slice(-1)) : 5 ] };
+            document.getElementById('empLeaveCycle').value = config.cycle;
+            document.getElementById('empLeaveDays').value = config.count;
+            renderLeavePolicyUI();
+            
+            setTimeout(() => {
+                if (config.cycle === 'weekly') {
+                    config.items.forEach(day => {
+                        const cb = document.querySelector(`input[name="empWeeklyDays"][value="${day}"]`);
+                        if(cb) cb.checked = true;
+                    });
+                } else if (config.cycle === 'biweekly') {
+                    const inputs = document.querySelectorAll('input[name="empBiweeklyDates"]');
+                    config.items.forEach((dateStr, i) => {
+                        if(inputs[i]) inputs[i].value = dateStr;
+                    });
+                }
+            }, 50);
             
             document.getElementById('modalOverlay').classList.remove('hidden');
             document.getElementById('modalOverlay').classList.add('flex');
             setTimeout(() => document.getElementById('modalOverlay').classList.add('opacity-100'), 10);
             document.getElementById('empModal').classList.remove('hidden');
-        };
-
-        const renderFridayPicker = (selected) => {
-            const fridays = getFridaysInMonth();
-            const picker = document.getElementById('fridayPicker');
-            picker.innerHTML = '';
-            fridays.forEach(fri => {
-                const dateStr = fri.toISOString().split('T')[0];
-                const day = fri.getDate();
-                const label = document.createElement('label');
-                label.className = 'flex flex-col items-center p-2 bg-slate-800 rounded-xl cursor-pointer hover:bg-slate-700 transition-colors border border-slate-700';
-                label.innerHTML = `
-                    <input type="checkbox" name="offFriday" value="${dateStr}" ${selected.includes(dateStr) ? 'checked' : ''} class="accent-indigo-500 mb-1">
-                    <span class="text-[10px] font-bold">${day}</span>
-                `;
-                picker.appendChild(label);
-            });
         };
 
         window.closeModal = () => {
@@ -1483,7 +1586,7 @@
             btn.innerHTML = `<i class="ph ph-spinner animate-spin"></i> Processing...`;
 
             try {
-                const type = isFridayOT(emp, date) ? 'friday_ot' : 'regular';
+                const type = isRestDayOT(emp, date) ? 'rest_day_ot' : 'regular';
                 
                 await addDoc(entriesRef, {
                     employeeId: empId,
@@ -1519,14 +1622,26 @@
             const id = document.getElementById('editEmpId').value;
             const name = document.getElementById('empName').value;
             const shift = document.querySelector('input[name="shift"]:checked').value;
-            const offFridays = Array.from(document.querySelectorAll('#fridayPicker input:checked')).map(i => i.value);
+            const dutyTitle = document.getElementById('empDutyTitle').value;
+            
+            const leaveCycle = document.getElementById('empLeaveCycle').value;
+            const leaveDays = parseInt(document.getElementById('empLeaveDays').value) || 1;
+            let leaveConfig = { cycle: leaveCycle, count: leaveDays, items: [] };
+            
+            if (leaveCycle === 'weekly') {
+                const checks = document.querySelectorAll('input[name="empWeeklyDays"]:checked');
+                leaveConfig.items = Array.from(checks).map(cb => parseInt(cb.value));
+            } else if (leaveCycle === 'biweekly') {
+                const dates = document.querySelectorAll('input[name="empBiweeklyDates"]');
+                leaveConfig.items = Array.from(dates).map(d => d.value).filter(v => v);
+            }
             
             try {
                 if (id) {
-                    await updateDoc(doc(employeesRef, id), { name, shift, offFridays });
+                    await updateDoc(doc(employeesRef, id), { name, shift, dutyTitle, leaveConfig });
                     showToast("Roster updated successfully", "success");
                 } else {
-                    await addDoc(employeesRef, { name, shift, offFridays, createdAt: serverTimestamp() });
+                    await addDoc(employeesRef, { name, shift, dutyTitle, leaveConfig, createdAt: serverTimestamp() });
                     showToast("Personnel added to roster", "success");
                 }
                 closeModal();
@@ -1897,13 +2012,13 @@
             }
 
             const emp = employees.find(x => x.id === empId);
-            const isFri = isFridayOT(emp, date);
+            const isRestDay = isRestDayOT(emp, date);
             
             preview.classList.remove('hidden');
-            if (isFri) {
+            if (isRestDay) {
                 preview.classList.add('border-indigo-500/30', 'bg-indigo-500/10');
                 preview.classList.remove('border-sky-500/30', 'bg-sky-500/10');
-                msg.innerHTML = `<span class="text-indigo-400 font-bold">FRIDAY OT</span> - This entry falls on an Off-Day / Night-Shift Friday policy.`;
+                msg.innerHTML = `<span class="text-indigo-400 font-bold">OFF-DAY OT</span> - This entry runs on their scheduled rest date.`;
             } else {
                 preview.classList.remove('border-indigo-500/30', 'bg-indigo-500/10');
                 preview.classList.add('border-sky-500/30', 'bg-sky-500/10');
